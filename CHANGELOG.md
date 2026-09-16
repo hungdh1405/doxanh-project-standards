@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [6.0.2] - 2026-09-16
+
+### Fixed
+
+- Made commit/push review explicit: re-inspect repository status and the
+  intended source/staged diff without treating that review as a test trigger.
+- Required a concrete uncertainty, changed boundary, or hook/generator edit
+  before reopening evidence, and limited any resulting rerun to the smallest
+  focused check that resolves it.
+- Kept content-identical evidence reusable after source review; subjective
+  doubt, elapsed time, and confidence-seeking cannot dispatch tests.
+
 ## [6.0.1] - 2026-09-16
 
 ### Fixed

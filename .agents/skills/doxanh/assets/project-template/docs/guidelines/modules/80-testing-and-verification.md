@@ -607,9 +607,12 @@ secondary-browser functional commands.
 Release phases are strict, non-overlapping dispatch boundaries:
 
 1. During implementation, run the selected content-bound changed-scope checks
-   once. When a commit, push, or tag contains exactly those maintained bytes and
-   the relevant command/context fingerprint is unchanged, carry that evidence
-   forward; do not rerun it.
+   once. Before commit or push, review repository status and the intended source
+   and staged diff. That is a source-review transition, not test dispatch. When
+   the reviewed bytes and relevant command/context fingerprint are unchanged,
+   carry the evidence forward; do not rerun it. If the review finds a concrete
+   uncertainty, changed boundary, or hook/generator edit, record the reason and
+   run only the smallest focused check that resolves it.
 2. Before deployment, run only missing candidate-, image-, target-, or other
    predeployment-bound gates. Promoting content-identical proof to the exact
    candidate must not replay the application suite that produced it.
@@ -892,6 +895,13 @@ check. Before adding a command, name the new dependency or failure that requires
 it. If nothing changed and current evidence still matches, check freshness and
 continue to the requested commit, push or other authorized outcome. Do not
 reopen passed acceptance criteria merely because a new message arrived.
+
+A commit/push request may require another source review: inspect current status,
+the intended source diff and the staged diff, including hook- or generator-made
+changes. It does not require another test run. If the reviewer is uncertain,
+state the exact unproven behavior or boundary and select the smallest focused
+check that can resolve it. Vague doubt, elapsed time, or a desire for confidence
+is not an invalidation reason and must not dispatch tests.
 
 After all selected evidence passes, stop test execution. Move to documentation,
 handoff or the next explicitly authorized action. If a required check is

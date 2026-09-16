@@ -574,6 +574,10 @@ so committing the exact verified files preserves the evidence. An actual
 maintained-content change invalidates it. Candidate release evidence remains
 bound to the exact Git revision, immutable image, and target environment;
 local-only evidence never satisfies a production claim.
+Commit and push still require reviewing repository status and the intended
+source/staged diff. That review does not rerun tests unless it identifies a
+concrete uncertainty or change, in which case only the smallest affected check
+is reopened.
 Application source changes select the changed module, affected boundaries, and
 demonstrably affected direct consumers. Multiple modules use the union of those
 focused slices; source code alone is never a reason to run every suite.

@@ -103,9 +103,12 @@ request before extra functional coverage. Full regression does not automatically
 repeat every workflow in every browser.
 
 If commit and push are already authorized, finish required scoped verification,
-review the intended staged diff, commit, push, and verify the remote result.
-Do not request the same permission again or rerun unchanged tests after commit.
-Inspect hook-generated changes and refresh only the affected proof.
+review repository status plus the intended source and staged diff, commit, push,
+and verify the remote result. Treat that inspection as source review, not a test
+trigger. When it exposes a concrete uncertainty, changed boundary, or hook/
+generator edit, name the reason and run only the smallest focused check that
+resolves it. Otherwise preserve current evidence and do not request permission
+again or rerun unchanged tests after commit.
 
 After the final maintained-file edit:
 

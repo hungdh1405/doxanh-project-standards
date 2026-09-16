@@ -6,10 +6,10 @@
   "entry_template_path": "docs/guidelines/entry-template.md",
   "agent_instructions_template_path": "docs/guidelines/AGENTS.template.md",
   "semantic_baseline": {
-    "sha256": "3fb21e828a3336f700ebc1b91409aa760e6fb3cb56942282fd184cf77a1d1b2f",
-    "bytes": 620540,
-    "lines": 10628,
-    "meaning": "Doxanh 6.0.1 preserves the 6.0.0 shared web action-footer contract and makes release dispatch strictly phase-aware. Content-identical evidence survives commit and push; postdeployment dispatch requires reusable predeployment proof and selects only deployment-bound and affected live checks. Semantic diff reviewed 2026-09-16 against the user's approved generic verification correction; existing project exceptions and risk-scoped scope selection remain intact."
+    "sha256": "715aabc4383d78cca90f4a27359849e1ed3bb22fbb727ad77641df7dc2f04fdf",
+    "bytes": 621264,
+    "lines": 10638,
+    "meaning": "Doxanh 6.0.2 preserves the phase-aware release and evidence-reuse contracts while making commit/push a mandatory source-review transition rather than a test trigger. Repository status and intended source/staged diffs are reviewed again; only a named uncertainty, changed boundary, or hook/generator edit reopens the smallest affected check. Semantic diff reviewed 2026-09-16 against the user's approved generic verification correction; existing project exceptions and risk-scoped scope selection remain intact."
   },
   "profiles": {
     "required": [

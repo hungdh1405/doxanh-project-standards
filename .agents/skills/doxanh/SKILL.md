@@ -47,6 +47,13 @@ do not generate an extra frontend/backend to fill the gap.
    any child is unrelated or otherwise unselected. Split the runner instead of
    accepting unrelated work as the price of one relevant check.
 5. **Reuse current evidence.** Never rerun a changed-scope suite solely because verified files were committed.
+   Before commit or push, re-inspect repository status and the intended source
+   and staged diff. This is a source-review transition, not test dispatch.
+   Confirm that the reviewed bytes still match current evidence and that hooks,
+   generators or staging did not introduce another change. If that review finds
+   a concrete uncertainty, name the affected boundary and run only the smallest
+   focused check that resolves it. Subjective doubt or a desire for confidence
+   does not justify repeating tests.
    Recheck complete maintained-content and relevant environment/configuration
    fingerprints, not just `HEAD`. For a release, add only missing
    candidate/image/target/deployment-bound gates and the phase-aware universal
@@ -181,10 +188,12 @@ all application tests; GDL-080 still owns test dispatch.
   evidence, then run the freshness/aggregate gate. A relevant failure reopens
   only the affected slice unless investigation proves wider impact.
 - Treat commit, push, tag and deployment as transitions, not automatic retest
-  triggers. Preserve content-identical changed-scope evidence across commit and
-  push. After deploying the exact verified candidate, dispatch only postdeploy
-  checks. Repeating an earlier phase requires a recorded evidence invalidation;
-  do not rerun it for ceremony or confidence.
+  triggers. Review current status plus the intended source and staged diff before
+  commit/push, then preserve content-identical changed-scope evidence. If that
+  review exposes a concrete uncertainty or changed boundary, record it and run
+  only its smallest focused check. After deploying the exact verified candidate,
+  dispatch only postdeploy checks. Repeating an earlier phase requires a recorded
+  evidence invalidation; do not rerun it for ceremony or confidence.
 - For completion/readiness/`100%` questions, `VERIFY-CLAIM-001` requires an
   unambiguous `Yes` or `No` first. `Yes` means the declared finite scope passed
   on the named candidate/environment with zero open boundaries, never zero
