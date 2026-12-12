@@ -3,7 +3,9 @@
 The workflow is called the **Doxanh skill**. Invoke it with `$doxanh` in Codex, `/doxanh`
 in Claude Code, or “use the doxanh skill” in any adopted project.
 
-The current release is **6.0.1**, published as `v6.0.1`.
+This checkout contains **6.3.0**. The copy-paste bootstrap stays pinned to
+`v6.0.1` until a newer tag is approved. Existing consumer locks stay in place
+until you explicitly update them.
 
 The 6.x standard keeps the mandatory UI composition gate, corrects shared
 action-footer placement, and enforces non-repeating release phases. Primary is
@@ -384,6 +386,24 @@ Do not rewrite the project lock to whatever is available.
 A later upgrade in one project cannot alter another project's resolved rules.
 The installed discoverable skill is only the bootstrap when versions differ.
 
+## Select a task
+
+From the resolved skill root, list the available selectors and request the
+ordered reading list for a task. For example, to investigate the latency and
+answer quality of a source-grounded API, run
+
+```bash
+node assets/project-template/scripts/docs/manage-guideline.mjs plan --help
+node assets/project-template/scripts/docs/manage-guideline.mjs plan \
+  --mode task --profiles nuxt-api \
+  --rules AI-GROUNDING-001,PERF-EVIDENCE-001,API-CONTRACT-001 --brief
+```
+
+Each list takes one comma-separated value. Omit `--brief` to inspect exclusions
+and critical contracts. Use the consuming project's path planner to identify
+the actual affected scope. Tasks always include authority, verification and
+agent operating rules. Complete reviews use project mode.
+
 ## Prevent unrelated testing
 
 The skill starts with essential reminders and a task-to-rule table. The
@@ -518,6 +538,71 @@ release adapters, then confirm they export explicit release dispatch phases.
 6. Run the adapter's isolated policy fixtures. Do not run consumer application
    or production suites merely to adopt this workflow correction.
 
+### Adopt the 6.1.0 checks
+
+Use the existing update procedure with the repository root recorded during
+installation. A migration stops if a legacy list names an unowned file or
+if a same-version reference differs from the package. Preserve the lock and
+local changes, compare with the trusted original release and resolve the
+discrepancy before retrying. Do not regenerate a divergent lock to bypass it.
+
+Verification export schema 3 and UI schema 1 remain in use. Test the adapter
+with isolated recording commands before adopting these checks.
+
+- Bind all predeploy checks to the candidate and postdeploy checks to the
+  deployment. Request a wrapper once, with each child independently selected.
+  Split it when a child has already passed or belongs to another phase.
+- Declare the phase for release UI completion. Register native checks separately
+  from browser runs. Supply exact measured visible and hidden fields and a
+  review dated at or after capture. Add tablet or landscape cases where relevant.
+- Map source-grounded AI, performance, API and file changes to their task
+  rules. Exercise one representative case and a failure or recovery case
+  for each applicable mapping.
+
+### Adopt the 6.2.0 wording and diagnostics checks
+
+Select `PRODUCT-COPY-001` for authored messages, adding `--ui` for screens.
+Select `LOG-DIAGNOSTICS-001` for system or application logging. For a service
+that sends a message and records the outcome, run this from the locked skill
+
+```bash
+node assets/project-template/scripts/docs/manage-guideline.mjs plan \
+  --mode task --profiles nuxt-api \
+  --rules PRODUCT-COPY-001,LOG-DIAGNOSTICS-001 --brief
+```
+
+For form checks, add `format_examples: []` to the screen contract and record
+observed examples independently in every measurement artifact. Follow
+[Section 13.6.1](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence)
+for exceptions and evidence. This additive check retains UI schema 1. Older
+adapters omitting both lists have manual copy review only. Validate one
+legitimate format cue and one unexpected sample through the actual runner.
+
+Review a controlled failure in the application and its platform logs under
+[Section 12](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/71-logging-observability-audit.md#12-logging-observability-and-audit-structure).
+Verify what reached the intended audience and each log destination separately.
+
+### Adopt the 6.3.0 review workflow
+
+For a combined audit in an adopted project, use `$doxanh` or `/doxanh`
+with a request like this one.
+
+> Review the UI, wording, system and application logs across all supported
+> roles and languages. Trace a failed save through recovery. Rank findings
+> by impact, propose exact text changes and show what you could verify.
+
+Use approved project profiles with `--ui` and
+`--rules PRODUCT-COPY-001,LOG-DIAGNOSTICS-001` for a focused screen and
+diagnostics review. A complete project review uses `--mode project`.
+[Section 17](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#reviewing-product-wording-ui-and-diagnostics)
+owns the review procedure.
+
+When upgrading a UI adapter, include localized resources and their consumers.
+Use PNG, JPEG or WebP captures. Read the `--ui-complete` result even on
+exit code zero. A `not_applicable` result covers no screens. Check the
+per-screen `format_examples` counts to see how many cases relied on manual
+review alone. The evidence schemas remain unchanged.
+
 ## Repository layout
 
 ```text
@@ -527,6 +612,7 @@ release adapters, then confirm they export explicit release dispatch phases.
 │   ├── agents/openai.yaml
 │   ├── assets/project-template/
 │   └── scripts/
+│       ├── lock-metadata.mjs
 │       ├── manage-user-skill.mjs
 │       ├── project-standards.mjs
 │       ├── sync-standards.mjs

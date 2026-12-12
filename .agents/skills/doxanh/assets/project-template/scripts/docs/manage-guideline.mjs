@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const projectRoot = resolve(scriptDir, '../..')
@@ -31,17 +32,48 @@ function lineCount(value) {
   return [...value.matchAll(/\n/g)].length
 }
 
-function parseCsvOption(name) {
-  const directIndex = process.argv.indexOf(name)
-  const equals = process.argv.find(value => value.startsWith(`${name}=`))
-  const raw = equals?.slice(name.length + 1)
-    ?? (directIndex >= 0 ? process.argv[directIndex + 1] : undefined)
-  return new Set(
-    (raw ?? '')
-      .split(',')
-      .map(value => value.trim())
-      .filter(Boolean),
-  )
+function planOptions() {
+  const selectors = ['mode', 'profiles', 'task-profiles', 'capabilities', 'rules', 'modules']
+  let values
+  try {
+    values = parseArgs({
+      args: process.argv.slice(3),
+      options: {
+        ...Object.fromEntries(selectors.map(name => [name, { type: 'string', multiple: true }])),
+        ...Object.fromEntries(['ui', 'brief', 'help'].map(name => [name, { type: 'boolean', multiple: true }])),
+      },
+    }).values
+  }
+  catch (error) { fail(error.message) }
+  for (const [name, args] of Object.entries(values)) {
+    if (args.length > 1) fail(`repeated --${name}. Supply each option once`)
+    if (!selectors.includes(name)) values[name] = args[0]
+  }
+  for (const name of selectors) {
+    const args = values[name] ?? []
+    const items = args.flatMap(value => value.split(',').map(item => item.trim()))
+    if (name === 'capabilities' && items.length === 1 && !items[0]) items.pop()
+    if (items.includes('')) fail(`empty value in --${name}`)
+    values[name] = new Set(items)
+  }
+  return values
+}
+
+function showHelp() {
+  console.log(`Usage: node manage-guideline.mjs plan --mode project --profiles <list> [--capabilities <list>]
+       node manage-guideline.mjs plan --mode task [--profiles <list>] [--task-profiles <subset>]
+         [--capabilities <list>] [--rules <list>] [--modules <list>] [--ui] [--brief]
+
+Use each list option once, with comma-separated values. --brief omits exclusions
+and contract details. Task mode needs --rules, --modules or --ui. Approved
+capabilities enable module selection without selecting unrelated task owners.
+Profiles: ${manifest.profiles.optional.join(', ')}
+Capabilities: ${manifest.capabilities.join(', ')}
+Rules: ${Object.keys(manifest.task_reading.rules).join(', ')}
+Modules:
+${manifest.modules.map(row => `  ${row.id}  ${row.title}`).join('\n')}
+
+Other commands: check, screen-template, entry, bootstrap`)
 }
 
 function isRecord(value) {
@@ -137,6 +169,8 @@ function validateManifestShape() {
     implementation_details_forbidden: true,
     policy_narration_forbidden_by_default: true,
     complete_rendered_copy_review: true,
+    examples_omitted_by_default: true,
+    fixture_content_forbidden: true,
     canonical_actor_scope_vocabulary: true,
     raw_or_humanized_technical_keys_forbidden: true,
     competing_synonyms_rejected: true,
@@ -231,6 +265,21 @@ function validateManifestShape() {
     !== JSON.stringify(expectedUiOperationalComposition)
   ) {
     errors.push('critical_contracts.ui_operational_composition differs from the fixed contract')
+  }
+  const documentationContracts = {
+    project_book_documentation: {
+      rule_id: 'DOC-BOOK-001', manifest_driven: true, minimum_content_enforced: true,
+      complete_state_transition_coverage: true, traceability_required: true,
+    },
+    database_documentation: {
+      rule_id: 'DATA-DOC-001', canonical_schema_reconciliation: true, all_tables_and_columns: true,
+      per_table_behavior_contract: true, executable_data_check: true,
+    },
+  }
+  for (const [name, required] of Object.entries(documentationContracts)) {
+    if (Object.entries(required).some(([key, value]) => manifest.critical_contracts?.[name]?.[key] !== value)) {
+      errors.push(`critical_contracts.${name} differs from the fixed contract`)
+    }
   }
   const expectedVerificationScope = {
     rule_id: 'VERIFY-SCOPE-001',
@@ -361,6 +410,12 @@ function validateManifestShape() {
 const schemaSource = await readFile(schemaPath, 'utf8')
 const manifestErrors = validateManifestShape()
 const knownModuleIds = new Set(manifest.modules.map(module => module.id))
+for (const id of ['GDL-000', 'GDL-080', 'GDL-110']) {
+  if (!manifest.task_reading?.always?.includes(id)) manifestErrors.push(`task_reading.always must include ${id}`)
+}
+for (const id of Object.keys(manifest.task_reading?.dependencies ?? {})) {
+  if (!knownModuleIds.has(id)) manifestErrors.push(`unknown task dependency owner ${id}`)
+}
 for (const [capability, dependencies] of Object.entries(manifest.capability_dependencies ?? {})) {
   if (!manifest.capabilities.includes(capability)) manifestErrors.push(`unknown dependency owner ${capability}`)
   for (const dependency of requireStringArray(manifestErrors, capability, dependencies)) {
@@ -776,42 +831,37 @@ function isActive(module, profiles, capabilities) {
 }
 
 async function plan() {
-  const modes = parseCsvOption('--mode')
+  const options = planOptions()
+  if (options.help) return showHelp()
+  const modes = options.mode
   if (modes.size > 1) fail('select only one plan mode')
   const mode = [...modes][0] ?? 'project'
   if (!['project', 'task'].includes(mode)) fail(`unknown plan mode ${mode}`)
-  const profiles = parseCsvOption('--profiles')
-  const taskProfiles = parseCsvOption('--task-profiles')
-  const capabilities = parseCsvOption('--capabilities')
+  const profiles = options.profiles
+  const taskProfiles = options['task-profiles']
+  const capabilities = options.capabilities
   const requestedCapabilities = [...capabilities].sort()
-  const rules = parseCsvOption('--rules')
+  const rules = options.rules
   // Consumers derive this switch from their source-backed UI impact plan.
   // Naming any UI rule also includes the composition invariants automatically.
-  if (process.argv.includes('--ui') || [...rules].some(rule => rule.startsWith('UI-'))) {
+  if (options.ui || [...rules].some(rule => rule.startsWith('UI-'))) {
     manifest.task_reading.ui_required.forEach(rule => rules.add(rule))
   }
-  const requestedModules = parseCsvOption('--modules')
+  const requestedModules = options.modules
   if (mode === 'project' && (rules.size || requestedModules.size)) fail('rule/module selectors require --mode task')
   if (mode === 'project' && taskProfiles.size) fail('--task-profiles requires --mode task')
-  if (mode === 'task' && !rules.size && !requestedModules.size) fail('task mode requires --rules or --modules')
+  if (mode === 'task' && !rules.size && !requestedModules.size) fail('task mode requires --rules, --modules or --ui')
   // Dependencies activate infrastructure required by an approved capability,
   // never unrelated product features. Set traversal terminates even on overlap.
   for (const capability of capabilities) {
+    if (!manifest.capabilities.includes(capability)) fail(`unknown capability ${capability}`)
     for (const dependency of manifest.capability_dependencies[capability] ?? []) capabilities.add(dependency)
   }
   manifest.profiles.required.forEach(profile => profiles.add(profile))
   const unknownProfiles = [...profiles].filter(
     profile => ![...manifest.profiles.required, ...manifest.profiles.optional].includes(profile),
   )
-  const unknownCapabilities = [...capabilities].filter(
-    capability => !manifest.capabilities.includes(capability),
-  )
-  if (unknownProfiles.length || unknownCapabilities.length) {
-    fail([
-      ...unknownProfiles.map(value => `unknown profile ${value}`),
-      ...unknownCapabilities.map(value => `unknown capability ${value}`),
-    ])
-  }
+  if (unknownProfiles.length) fail(unknownProfiles.map(value => `unknown profile ${value}`))
   if (mode === 'project' && !manifest.profiles.optional.some(profile => profiles.has(profile))) {
     fail('project mode requires approved --profiles: nuxt-web, nuxt-api, flutter-native, or a combination; ask when unknown')
   }
@@ -843,7 +893,7 @@ async function plan() {
     }
   }
   const active = mode === 'project' ? available : available.filter(module => requestedModules.has(module.id))
-  console.log(JSON.stringify({
+  const selection = {
     schema_version: 1,
     mode,
     entry_path: manifest.entry_path,
@@ -853,6 +903,10 @@ async function plan() {
     requested_capabilities: requestedCapabilities,
     capabilities: [...capabilities].sort(),
     modules: active.map(({ id, path, title }) => ({ id, path, title })),
+  }
+  if (options.brief) return console.log(JSON.stringify(selection, null, 2))
+  console.log(JSON.stringify({
+    ...selection,
     excluded_conditional_modules: manifest.modules
       .filter(module => !available.includes(module))
       .map(({ id, path, title, activation }) => ({ id, path, title, activation })),
@@ -870,7 +924,8 @@ async function screenTemplate() {
   process.stdout.write(`${template}\n`)
 }
 
-if (command === 'screen-template') await screenTemplate()
+if (command === '--help') showHelp()
+else if (command === 'screen-template') await screenTemplate()
 else if (command === 'bootstrap') await bootstrap()
 else if (command === 'entry') await writeEntry()
 else if (command === 'check') await check()

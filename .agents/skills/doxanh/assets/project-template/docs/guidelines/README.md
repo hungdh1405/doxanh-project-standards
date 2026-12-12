@@ -1,15 +1,15 @@
 # New Project Guideline
 
-> Chapter: Governance standard (outside generated project-book sequence)
-> Lifecycle: Approved
-> Implementation: N/A — reusable project standard
-> Owner: Project owner
-> Reviewers: Product, design, engineering, security, QA, and operations leads
-> Profiles: Shared, Nuxt web, Nuxt API, Flutter native
-> Last reviewed: 2026-09-08
-> Canonical for: Human and AI entry into the modular new-project standard
-> Depends on: None
-> Produces: External guideline manifest, `AGENTS.md` template, active module plan, and the generated project-book contract
+> Chapter: Governance standard (outside generated project-book sequence)\
+> Lifecycle: Approved\
+> Implementation: N/A — reusable project standard\
+> Owner: Project owner\
+> Reviewers: Product, design, engineering, security, QA, and operations leads\
+> Profiles: Shared, Nuxt web, Nuxt API, Flutter native\
+> Last reviewed: 2026-12-13\
+> Canonical for: Human and AI entry into the modular new-project standard\
+> Depends on: None\
+> Produces: External guideline manifest, `AGENTS.md` template, active module plan, and the generated project-book contract\
 > Evidence: Modular complete edition is checked byte-for-byte against the manifest's versioned semantic baseline
 
 This is the required human and AI entry point inside the installed standards
@@ -73,9 +73,12 @@ make standards-plan \
   CAPABILITIES=cache,queue,realtime,shareable-entry
 ```
 
-Task mode selects the authority/verification owners plus the named rules or
-modules and required dependencies. Unknown IDs or inactive required capabilities
-fail explicitly. It reduces reading, not mandatory obligations. Project mode
+Task mode includes authority, verification and agent guidance. Add the
+rules or modules for the task even when their capabilities are already
+approved. Use `plan --help` to list valid selectors and `--brief` for just
+the selection and reading order. Each list option takes one comma-separated
+value. Unknown flags, repeated options, unknown IDs and inactive required
+capabilities fail explicitly. Follow every applicable obligation. Project mode
 retains the full profile inventory. Scheduler activation includes queue/Redis.
 In a mixed-profile repository, `--task-profiles` narrows a task to affected
 approved platforms; native UI rules select the Flutter owner. Full reusable
@@ -203,5 +206,5 @@ version.
 
 If an active module leaves a material product, permission, security, data,
 commercial, realtime, native, infrastructure, or operational decision unclear,
-stop and ask. Do not let completeness pressure turn an assumption into project
-truth.
+ask about that decision and pause only the work that depends on it.
+Continue independent work without treating assumptions as project truth.

@@ -26,6 +26,14 @@ function fields(object, names, label) {
   need(object && names.every(name => text(object[name])), `${label}: missing ${names.join('/')}`)
 }
 
+const viewportKinds = {
+  phone: (width) => width >= 320 && width <= 430,
+  'phone-landscape': (width, height) => width > height && height >= 320 && height <= 430,
+  tablet: (width) => width > 430 && width < 1280,
+  desktop: (width) => width >= 1280 && width < 1920,
+  'wide-desktop': (width) => width >= 1920,
+}
+
 /** The project adapter supplies source-derived ownership, including shared consumers.
  * This guard validates that mapping; it cannot infer arbitrary framework imports. */
 export function planUI(input) {
@@ -52,8 +60,8 @@ export function planUI(input) {
   }
   const roots = new Set([
     ...input.impacts.filter(row => row.kind === 'runtime').map(row => row.path),
-    ...input.changed_paths.filter(path => paths.has(path)
-      && !input.impacts.some(row => row.path === path && row.kind === 'documentation')),
+    // A documentation label cannot erase known screen consumers of localized content.
+    ...input.changed_paths.filter(path => paths.has(path)),
     ...input.changed_paths.filter(path => /\.(vue|jsx|tsx|css|scss|html)$/u.test(path)),
     ...list(input.review_paths, 'review_paths'),
   ])
@@ -105,6 +113,13 @@ export function planUI(input) {
     for (const field of controls.values()) {
       fields(field, ['meaning', 'value_kind', 'value_limit', 'format', 'unit', 'width_strategy', 'inspection'], `${id}.${field.id}`)
     }
+    if (Object.hasOwn(screen, 'format_examples')) {
+      const examples = unique(screen.format_examples, `${id}.format_examples`)
+      for (const example of examples.values()) {
+        need(controls.has(example.id), `${id}: format example must reference a registered field`)
+        fields(example, ['key', 'reason'], `${id} format example`)
+      }
+    }
     const cases = unique(screen.cases, `${id}.cases`)
     need(cases.size, `${id}: rendered cases required`)
     const states = list(screen.states, `${id}.states`)
@@ -115,11 +130,10 @@ export function planUI(input) {
       need(states.includes(scenario.state), `${id}: unregistered case state`)
       need(['light', 'dark'].includes(scenario.theme), `${id}: unknown theme`)
       const vp = scenario.viewport
-      need(vp && ['phone', 'desktop', 'wide-desktop'].includes(vp.kind)
+      need(vp && text(vp.kind) && Object.hasOwn(viewportKinds, vp.kind)
         && Number.isFinite(vp.width) && Number.isFinite(vp.height) && vp.height > 0,
       `${id}: invalid viewport`)
-      need(vp.kind === 'phone' ? vp.width >= 320 && vp.width <= 430
-        : vp.kind === 'desktop' ? vp.width >= 1280 && vp.width < 1920 : vp.width >= 1920,
+      need(viewportKinds[vp.kind](vp.width, vp.height),
       `${id}: viewport dimensions do not match its kind`)
       const ranges = scenario.field_widths
       const hidden = list(scenario.hidden_fields, `${id}.hidden_fields`)
@@ -177,62 +191,118 @@ async function artifact(root, entry) {
     cursor = dirname(cursor)
   }
   need((await lstat(target)).isFile() && !relative(base, await realpath(target)).startsWith('..'), 'artifact must be a regular contained file')
-  need(hash(await readFile(target)) === entry.sha256, 'artifact hash mismatch')
+  const bytes = await readFile(target)
+  need(bytes.length && hash(bytes) === entry.sha256, 'empty artifact or artifact hash mismatch')
+  return bytes
+}
+
+// Detect misplaced JSON, error text and incomplete captures before accepting
+// review metadata. The reviewer still has to open the image and inspect it.
+function screenshotContainer(bytes) {
+  if (bytes.length < 24) return false
+  const tag = offset => bytes.toString('latin1', offset, offset + 4)
+  if (bytes.toString('hex', 0, 8) === '89504e470d0a1a0a') {
+    return bytes.length >= 58 && bytes.readUInt32BE(8) === 13 && tag(12) === 'IHDR'
+      && bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(20) > 0
+      && bytes.includes('IDAT', 33) && bytes.toString('hex', bytes.length - 12) === '0000000049454e44ae426082'
+  }
+  if (bytes.readUInt16BE(0) === 0xffd8) {
+    return bytes[2] === 0xff && bytes.includes(Buffer.from([0xff, 0xda]))
+      && bytes.readUInt16BE(bytes.length - 2) === 0xffd9
+  }
+  return tag(0) === 'RIFF' && bytes.readUInt32LE(4) === bytes.length - 8 && tag(8) === 'WEBP'
+    && ['VP8 ', 'VP8L', 'VP8X'].includes(tag(12)) && bytes.readUInt32LE(16) <= bytes.length - 20
 }
 
 /** Completion is separate from planning: missing evidence allows planning, never completion.
  * Measurements/review assertions must come from trusted runners/reviewers, not invented JSON. */
 export async function verifyUI(input, artifactRoot) {
   const plan = planUI(input)
+  if (!plan.screens.length) {
+    return { status: 'not_applicable', screens: [], failures: [], format_examples: [],
+      reason: 'No screen selected by the supplied scope and UI mappings.',
+      activation_trigger: 'A changed or reviewed path reaches a screen, or full mode includes a registered screen.' }
+  }
   const failures = []
+  const coverage = []
+  if (input.release && !['predeploy', 'postdeploy'].includes(input.dispatch_phase)) {
+    failures.push('release UI completion requires an explicit predeploy or postdeploy phase')
+  }
   for (const screen of plan.screens) {
+    const examplesChecked = { screen: screen.id, compared: 0, manual_only: 0 }
+    coverage.push(examplesChecked)
     for (const scenario of screen.cases) {
       const label = `${screen.id}/${scenario.id}`
       try {
         const evidence = list(input.ui.evidence, 'evidence').filter(row => row.screen === screen.id && row.case_id === scenario.id)
-        need(evidence.length === 1, `${label}: exactly one current evidence record required`)
+        need(evidence.length === 1, `expected exactly one evidence record, found ${evidence.length}`)
         const row = evidence[0]
-        need(row.status === 'passed' && row.contract_digest === screen.contract_digest, `${label}: failed/pending/stale contract evidence`)
+        need(row.status === 'passed', 'case has no passing result')
+        need(row.contract_digest === screen.contract_digest, 'screen contract changed since capture')
         const keys = !input.release ? ['content', 'context', 'environment']
           : ['content', 'context', 'environment', 'revision', 'image', ...(input.dispatch_phase === 'postdeploy' ? ['deployment'] : [])]
-        need(keys.every(key => text(input.bindings[key]) && row.bindings?.[key] === input.bindings[key]), `${label}: candidate/environment binding mismatch`)
+        need(keys.every(key => text(input.bindings[key]) && row.bindings?.[key] === input.bindings[key]), 'candidate/environment binding mismatch')
         need(row.route === screen.route && row.actor === screen.actor && row.state === scenario.state
           && row.fixture === scenario.fixture && row.locale === scenario.locale && row.theme === scenario.theme
-          && digest(row.viewport) === digest(scenario.viewport), `${label}: rendered context mismatch`)
-        fields(row, ['runner', 'recorded_at'], label)
-        need(Number.isFinite(Date.parse(row.recorded_at)), `${label}: invalid timestamp`)
-        await artifact(artifactRoot, row.measurement_artifact)
-        await artifact(artifactRoot, row.screenshot)
-        const measurements = JSON.parse(await readFile(resolve(artifactRoot, row.measurement_artifact.path), 'utf8'))
-        need(measurements.schema_version === 1, `${label}: measurement schema required`)
+          && digest(row.viewport) === digest(scenario.viewport), 'rendered context mismatch')
+        fields(row, ['runner', 'recorded_at'], 'capture')
+        need(Number.isFinite(Date.parse(row.recorded_at)), 'invalid timestamp')
+        const measurements = JSON.parse((await artifact(artifactRoot, row.measurement_artifact)).toString('utf8'))
+        need(screenshotContainer(await artifact(artifactRoot, row.screenshot)),
+          'screenshot must contain a PNG, JPEG or WebP image')
+        need(measurements.schema_version === 1, 'measurement schema required')
+        // An allowlist permits a cue, it never requires filling an optional slot.
+        const compareExamples = Object.hasOwn(screen, 'format_examples') || Object.hasOwn(measurements, 'format_examples')
+        if (compareExamples) {
+          const examples = unique(measurements.format_examples, 'measured format_examples')
+          for (const example of examples.values()) {
+            need(Object.hasOwn(scenario.field_widths, example.id), 'format example on a hidden or unknown field')
+            need(screen.format_examples?.some(item => item.id === example.id && item.key === example.key),
+              'unapproved format example')
+            need(example.visible_while_editing === true, 'format example disappears while editing')
+          }
+        }
         const except = (criterion, target) => screen.exceptions.some(item => item.case_id === scenario.id
           && item.criterion === criterion && item.target === target && row.applied_exceptions?.includes(item.id))
         const applied = list(row.applied_exceptions ?? [], 'applied_exceptions')
-        need(new Set(applied).size === applied.length, `${label}: duplicate applied exception`)
-        for (const id of applied) need(screen.exceptions.some(item => item.id === id && item.case_id === scenario.id), `${label}: unapproved exception`)
+        need(new Set(applied).size === applied.length, 'duplicate applied exception')
+        for (const id of applied) need(screen.exceptions.some(item => item.id === id && item.case_id === scenario.id), 'unapproved exception')
         need(Number.isFinite(measurements.content_width) && measurements.content_width > 0
-          && (measurements.content_width <= scenario.max_content_width || except('content-width', 'screen')), `${label}: content exceeds width budget`)
-        need(measurements.page_overflow_px === 0, `${label}: page overflow`)
-        need(scenario.hidden_fields.every(id => measurements.hidden_fields?.includes(id)
-          && !Object.hasOwn(measurements.field_widths ?? {}, id)), `${label}: conditional field visibility mismatch`)
+          && (measurements.content_width <= scenario.max_content_width || except('content-width', 'screen')), 'content exceeds width budget')
+        need(measurements.page_overflow_px === 0, 'page overflow')
+        const hidden = list(measurements.hidden_fields, 'measured hidden_fields')
+        need(hidden.length === scenario.hidden_fields.length && scenario.hidden_fields.every(id => hidden.includes(id))
+          && Object.keys(measurements.field_widths ?? {}).every(id => Object.hasOwn(scenario.field_widths, id)),
+        'conditional field visibility mismatch')
         for (const [id, range] of Object.entries(scenario.field_widths)) {
           const width = measurements.field_widths?.[id]
           need(Number.isFinite(width) && width > 0 && ((width >= range.min && width <= range.max)
-            || except('field-width', id)), `${label}: field-width ${id} outside approved budget`)
+            || except('field-width', id)), `field-width ${id} outside approved budget`)
         }
-        need(measuredCriteria.every(key => measurements[key] === true), `${label}: missing/failed readability, keyboard or action assertions`)
-        if (scenario.viewport.kind === 'phone') {
+        const unmet = measuredCriteria.filter(key => measurements[key] !== true)
+        need(!unmet.length, `missing or failed measurements: ${unmet.join(', ')}`)
+        if (['phone', 'phone-landscape', 'tablet'].includes(scenario.viewport.kind)) {
           need(Number.isFinite(measurements.min_touch_target) && (measurements.min_touch_target >= (screen.platform === 'native' ? 48 : 44)
-            || except('touch-target', 'screen')), `${label}: touch-target below minimum`)
+            || except('touch-target', 'screen')), 'touch-target below minimum')
         }
         const review = row.visual_review
-        fields(review, ['reviewer', 'reviewer_kind', 'reviewed_at', 'notes'], `${label} visual review`)
-        need(['human', 'agent'].includes(review.reviewer_kind) && Number.isFinite(Date.parse(review.reviewed_at)), `${label}: named visual reviewer required`)
-        need(review.status === 'passed' && visualCriteria.every(key => review.criteria?.[key] === 'passed'), `${label}: visual composition review incomplete or failed`)
+        fields(review, ['reviewer', 'reviewer_kind', 'reviewed_at', 'notes'], 'visual review')
+        need(['human', 'agent'].includes(review.reviewer_kind) && Number.isFinite(Date.parse(review.reviewed_at)), 'named visual reviewer required')
+        need(Date.parse(review.reviewed_at) >= Date.parse(row.recorded_at), 'visual review predates capture')
+        const unresolved = visualCriteria.filter(key => review.criteria?.[key] !== 'passed')
+        need(!unresolved.length, `visual composition review needs attention: ${unresolved.join(', ')}`)
+        need(review.status === 'passed', 'visual composition review incomplete or failed')
         need(review.measurement_sha256 === row.measurement_artifact.sha256 && review.screenshot_sha256 === row.screenshot.sha256,
-          `${label}: visual review must bind the inspected artifacts`)
-      } catch (error) { failures.push(`${label}: ${error.message}`) }
+          'visual review must bind the inspected artifacts')
+        if (compareExamples) examplesChecked.compared++
+        else examplesChecked.manual_only++
+      } catch (error) {
+        // Parser messages can quote raw input. Filesystem errors can expose local paths.
+        const reason = error instanceof SyntaxError ? 'invalid measurement JSON'
+          : error.code ? `cannot read the evidence file (${error.code})` : error.message
+        failures.push(`${label}: ${reason}`)
+      }
     }
   }
-  return { status: failures.length ? 'not_verified' : 'scope_complete', screens: plan.screens.map(row => row.id), failures }
+  return { status: failures.length ? 'not_verified' : 'scope_complete', screens: plan.screens.map(row => row.id), format_examples: coverage, failures }
 }

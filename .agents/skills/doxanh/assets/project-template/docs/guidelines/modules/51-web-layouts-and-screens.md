@@ -630,20 +630,20 @@ not copy those web implementation names into a Flutter project. An API-only
 project with no owned UI does not generate screen contracts.
 
 ````md
-# <SCR-ID> <Screen name>
+# `<SCR-ID>` `<Screen name>`
 
-> Chapter: 23.xx
-> Lifecycle: Draft | In review | Approved | Superseded | Deprecated
-> Implementation: Proposed | Not started | In progress | Implemented | Verified | N/A
-> Owner: <role/person>
-> Reviewers: <roles/people>
-> Last reviewed: YYYY-MM-DD
-> Canonical for: <screen composition and behavior>
-> Depends on: <product/UI/API/data/permission links>
-> Produces: <source/test/evidence consumers>
-> Evidence: <links or Not tested — reason, owner, target>
+> Chapter: 23.xx\
+> Lifecycle: Draft | In review | Approved | Superseded | Deprecated\
+> Implementation: Proposed | Not started | In progress | Implemented | Verified | N/A\
+> Owner: `<role/person>`\
+> Reviewers: `<roles/people>`\
+> Last reviewed: YYYY-MM-DD\
+> Canonical for: `<screen composition and behavior>`\
+> Depends on: `<product/UI/API/data/permission links>`\
+> Produces: `<source/test/evidence consumers>`\
+> Evidence: `<links or Not tested — reason, owner, target>`
 
-[Previous](../...) · [Mock UI](../README.md) · [Next](../...)
+[Previous](../...) · [Book](../../README.md) · [Next](../...) · [Mock UI](../README.md)
 
 ## 1. Contract summary
 
@@ -752,8 +752,18 @@ Write `N/A — not a table/list screen` or complete all applicable rows.
 
 Write `N/A — not a form screen` or complete all applicable rows.
 
-| Field ID | Exact label/help/example | Component/input mode | Source/default | Required/allowed/normalization | Client + Zod/server validation | Editable/read-only/permission | Error/result mapping | Autofill/focus/keyboard/a11y | Notes |
+| Field ID | Label | Control | Initial value | Rules | Validation | Access | Errors | Interaction | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+Start with the visible label. Leave the control empty unless a real value
+or approved default exists. Omit optional help. Document any essential
+constraint and the ambiguity a format example resolves under Section 4.7.
+Use `format_examples: []` in the screen evidence contract when none are needed.
+
+For each field, record the component, input mode and initial value source.
+Specify required status, allowed values, normalization, client and Zod/server
+validation, edit or read-only permissions, and result-to-error mapping.
+Include autofill, focus, keyboard and accessibility behavior.
 
 Define submit progress, duplicate prevention, idempotency, attempted-value
 preservation, first-invalid focus, error summary, unsaved changes,
@@ -773,8 +783,12 @@ table. Section 8.3.1 owns the sizing rules.
 
 ## 7. State variants
 
-| State ID | Trigger/data condition | Visible composition and exact copy | Primary/secondary actions | Disabled/hidden behavior | Feedback/recovery | URL/pending-state preservation | Permission/activity | Evidence |
+| State ID | Trigger | Display | Actions | Availability | Feedback | Preservation | Access | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+For each trigger or data condition, show the visible composition and exact
+copy, primary and secondary actions, and disabled or hidden controls. Include
+recovery, URL and pending-state preservation, permissions and activity effects.
 
 Cover applicable loading, empty-unfiltered, empty-filtered, not-found,
 validation, handled non-zero, unexpected, permission, expired/session-revoked,
@@ -802,8 +816,8 @@ confirmation, destructive-confirmation, and partial-data states.
 - Approved navigation open/close focus, route focus, and scroll reset/restoration:
 - Light/dark/contrast and non-color meaning:
 - Localization, long text, date/time/number/currency:
-- User-task copy review: no role narration, internal rationale, implementation
-  language, or redundant `default` wording:
+- Copy review under Sections 4.7 and 8.10, including any remaining
+  description, helper, format example and its purpose:
 - Default-state presentation: ordinary state is implicit, or the exact
   comparison/audit/ambiguity reason for showing it is recorded; exception
   states and their non-color meaning are named:

@@ -25,7 +25,7 @@ Treat these as different infrastructure roles:
 | --- | --- | --- | --- |
 | Cache Redis | When caching is active | Disposable, bounded TTL, reviewed eviction policy. | Bypass or degrade without corrupting durable truth. |
 | BullMQ Redis | When jobs/schedulers are active | Queue-appropriate persistence and `noeviction`. | Stop unsafe enqueue/processing paths, alert, and recover through the queue runbook. |
-| Realtime Redis | When realtime is active | Ephemeral Pub/Sub fanout; `noeviction` is not a delivery guarantee. | Existing local connections may continue; cross-gateway live delivery may be missed, so clients reconnect/refetch authoritative state. |
+| Realtime Redis | When this project owns the WebSocket fanout role in Section 10.8 | Ephemeral Pub/Sub fanout; `noeviction` is not a delivery guarantee. | Existing local connections may continue; cross-gateway live delivery may be missed, so clients reconnect/refetch authoritative state. |
 
 Use separate instances or independently managed clusters in production. One
 local Compose stack may run distinct Redis services for the active roles; it

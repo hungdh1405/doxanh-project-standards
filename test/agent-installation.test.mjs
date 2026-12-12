@@ -77,6 +77,23 @@ test('both agents share one snapshot and keep older nested project locks after u
   finally { await rm(f.sandbox, { recursive: true, force: true }) }
 })
 
+test('both installed discovery links execute the verification CLI and return failures', async () => {
+  const f = await fixture()
+  try {
+    good(f.manage('sync'))
+    const path = resolve(f.sandbox, 'invalid plan.json')
+    await writeFile(path, JSON.stringify({ schema_version: 1 }))
+    for (const home of [f.codex, f.claude]) {
+      const invoke = args => run(resolve(home, 'doxanh'), 'verification-policy.mjs', args)
+      assert.match(good(invoke(['--help'])), /Usage: node verification-policy/)
+      const rejected = invoke([path])
+      assert.equal(rejected.status, 1)
+      assert.match(rejected.stderr, /Verification scope rejected: schema_version must be 3/)
+    }
+  }
+  finally { await rm(f.sandbox, { recursive: true, force: true }) }
+})
+
 test('joining an existing Claude-only store retains its older locked versions', async () => {
   const f = await fixture()
   try {

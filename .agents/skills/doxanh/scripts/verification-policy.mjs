@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
 import { createHash } from 'node:crypto'
+import { existsSync, realpathSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { planUI, verifyUI } from './ui-composition-policy.mjs'
 
 const fullTriggers = new Set([
@@ -61,6 +61,10 @@ export function planVerification(input) {
     requireThat(kinds.has(check.kind), `${check.id}: unknown kind`)
     requireThat(Object.hasOwn(bindings, check.binding), `${check.id}: invalid binding`)
     requireThat(['verify', 'predeploy', 'postdeploy'].includes(check.phase), `${check.id}: invalid phase`)
+    if (check.phase !== 'verify') {
+      const required = check.phase === 'predeploy' ? 'candidate' : 'deployment'
+      requireThat(check.binding === required, `${check.id}: ${check.phase} requires ${required} binding`)
+    }
     strings(check.depends_on ?? [], `${check.id}.depends_on`)
     strings(check.expands_to ?? [], `${check.id}.expands_to`)
     requireThat(Array.isArray(check.browser_runs), `${check.id}: browser_runs must be an array (empty for non-browser commands)`)
@@ -113,8 +117,12 @@ export function planVerification(input) {
     const result = new Set()
     for (const child of checks.get(id).expands_to ?? []) {
       requireThat(child !== id, `${id}: aggregate cannot include itself`)
-      result.add(child)
-      for (const nested of expand(child, [...chain, id])) result.add(nested)
+      const descendants = expand(child, [...chain, id])
+      requireThat(checks.get(child).phase === checks.get(id).phase, `${id}: aggregate crosses deployment phases`)
+      for (const nested of [child, ...descendants]) {
+        requireThat(!result.has(nested), `${id}: aggregate repeats ${nested}`)
+        result.add(nested)
+      }
     }
     expanded.set(id, result)
     return result
@@ -125,6 +133,7 @@ export function planVerification(input) {
   function select(id, reason, originKind) {
     const check = checks.get(id)
     requireThat(check, `unknown check ${id}`)
+    requireThat(check.phase === 'verify' || input.release, `${id}: ${check.phase} requires release context`)
     requireThat(browserAllowed(check), `${id}: secondary-browser functional coverage needs its own browser-specific trigger; split aggregate commands`)
     requireThat(!(originKind === 'documentation' && !['documentation', 'static'].includes(check.kind)), `documentation cannot select ${check.kind} check ${id}`)
     requireThat(input.mode === 'full' || !check.full_only, `${id}: full-only command requires an objective full-regression trigger`)
@@ -152,6 +161,10 @@ export function planVerification(input) {
     for (const id of screen.checks) {
       requireThat(checks.get(id)?.kind === 'runtime', `${screen.id}: rendered UI check ${id} must be runtime`)
       requireThat(screen.platform !== 'web' || checks.get(id).browser_runs.length > 0, `${screen.id}: web evidence needs a registered browser run`)
+      if (screen.platform === 'native') {
+        requireThat([id, ...expanded.get(id)].every(key => !checks.get(key).browser_runs.length),
+          `${screen.id}: native evidence requires a dedicated non-browser runner`)
+      }
       select(id, `UI composition and shared consumers: ${screen.id}`, 'runtime')
     }
   }
@@ -203,20 +216,29 @@ export function planVerification(input) {
   })
   if (input.requested_checks !== undefined) {
     const requested = strings(input.requested_checks, 'requested_checks')
-    requireThat(input.dispatch_phase === undefined || ['verify', 'predeploy', 'postdeploy'].includes(input.dispatch_phase), 'invalid dispatch_phase')
+    requireThat(input.release || [undefined, 'verify'].includes(input.dispatch_phase), 'deployment dispatch requires release context')
     requireThat(!input.release || ['predeploy', 'postdeploy'].includes(input.dispatch_phase), 'release command dispatch requires an explicit predeploy or postdeploy phase')
     const inPhase = check => input.dispatch_phase === undefined
       || check.phase === input.dispatch_phase
       || (input.dispatch_phase === 'predeploy' && check.phase === 'verify')
     if (input.dispatch_phase === 'postdeploy') {
+      requireThat(nonempty(input.bindings.deployment) && nonempty(input.bindings.image), 'postdeploy dispatch requires deployment and artifact identity')
       const missingPredeployment = planned.filter(check => check.phase !== 'postdeploy' && check.action === 'run')
       requireThat(missingPredeployment.length === 0, `postdeploy dispatch requires reusable predeployment evidence; do not rerun after deployment: ${missingPredeployment.map(check => check.id).join(', ')}`)
     }
     const dispatchable = planned.filter(check => inPhase(check) && check.action === 'run')
     requireThat(requested.every(id => selected.has(id)), 'requested command is unrelated to the reviewed impact plan')
     requireThat(requested.every(id => inPhase(checks.get(id))), 'requested command belongs to another deployment phase')
-    requireThat(dispatchable.every(check => requested.includes(check.id)), 'requested commands omit required missing evidence')
-    requireThat(requested.every(id => planned.find(check => check.id === id).action === 'run'), 'requested commands rerun reusable evidence')
+    const executing = new Set()
+    const missing = new Set(dispatchable.map(check => check.id))
+    for (const id of requested) {
+      for (const key of [id, ...expanded.get(id)]) {
+        requireThat(!executing.has(key), `requested commands repeat check ${key}`)
+        requireThat(missing.has(key), `requested commands rerun reusable evidence: ${key}`)
+        executing.add(key)
+      }
+    }
+    requireThat(executing.size === missing.size, 'requested commands omit required missing evidence')
   }
   return {
     schema_version: 3, mode: input.mode, selected: planned, ui,
@@ -229,10 +251,13 @@ export function planVerification(input) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Agent discovery links can point through another link to the pinned snapshot.
+// Compare physical paths so direct invocation never silently skips verification.
+const entry = process.argv[1]
+if (entry && existsSync(entry) && realpathSync(entry) === realpathSync(new URL(import.meta.url))) {
   try {
     if (process.argv[2] === '--help') {
-      console.log('Usage: node verification-policy.mjs <project-export.json> [--ui-complete <artifact-directory>]\nContract: GDL-080 sections 13.6.1 and 13.7.2. Planning never runs tests. --ui-complete also validates candidate-bound rendered artifacts and visual review; it is not a whole-project release claim.')
+      console.log('Usage: node verification-policy.mjs <project-export.json> [--ui-complete <artifact-directory>]\nContract: GDL-080 sections 13.6.1 and 13.7.2. Planning never runs tests. --ui-complete checks artifact and review records. It reports not_applicable for an empty screen scope. Only scope_complete covers selected UI cases.')
     }
     else {
       if (!process.argv[2]) throw new Error('supply the project scope-plan JSON or --help')
@@ -243,12 +268,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         requireThat(nonempty(process.argv[4]), '--ui-complete requires an artifact directory')
         const completion = await verifyUI(input, process.argv[4])
         console.log(JSON.stringify(completion, null, 2))
-        if (completion.status !== 'scope_complete') process.exitCode = 1
+        if (!['scope_complete', 'not_applicable'].includes(completion.status)) process.exitCode = 1
       } else console.log(JSON.stringify(plan, null, 2))
     }
   }
   catch (error) {
-    console.error(`Verification scope rejected: ${error.message}`)
+    const reason = error instanceof SyntaxError ? 'invalid project export JSON'
+      : error.code ? `cannot read the project export (${error.code})` : error.message
+    console.error(`Verification scope rejected: ${reason}`)
     process.exitCode = 1
   }
 }

@@ -1,6 +1,19 @@
 
 ## 12. Logging, observability, and audit structure
 
+Use `LOG-DIAGNOSTICS-001` for operational events. Start with the question
+an operator must answer. Choose the source that observed the fact.
+
+| Source | What it can establish | How to investigate |
+| --- | --- | --- |
+| System or platform | Process exit, restart, resource pressure, health transition, network or storage failure, deployment change | Identify the affected service, revision, instance and time window. Inspect the platform's recorded reason, exit status and relevant health or resource signals. |
+| Application or worker | Operation attempted, stage reached, handled result, failure, retry or reconciliation | Follow request, trace or job correlation through the owning boundary. Check the authoritative result for outstanding writes. |
+| Durable activity | Who acted, against which subject and scope, and what business transition was recorded | Read the authorized activity record under Section 12.7. Render the approved localized description under Section 4.7. |
+
+Keep these facts distinct. An instance restart near a timeout is a lead until
+corroborated. A timeout does not prove rollback. A queued intent does not prove
+delivery. Do not copy raw logs into activity history, alerts or customer text.
+
 ### 12.1 Code ownership
 
 Use clear, shared observability boundaries:
@@ -34,6 +47,28 @@ apps/mobile/lib/core/observability/
 - Flutter diagnostics use the native profile's redacted development logger.
   Production crash/error telemetry must use an approved mobile reporting
   boundary and the same stable event vocabulary where applicable.
+
+#### 12.1.1 System and platform events
+
+For each owned process or dependency, name the authoritative source of
+startup, readiness, shutdown, restart and resource-limit events. Use the
+existing platform collector where available. A terminated process may never
+emit a final application message. Preserve the platform timestamp, source
+event identity, reported reason and exit or termination details when supplied.
+Map native fields and severity at collection without inventing missing
+request IDs, actors, application codes or a second copy of the same event.
+
+Correlate with deployment, instance and a bounded UTC interval when a shared
+trace is unavailable. Distinguish a planned rollout from a crash, loss of
+readiness from process exit, and one unhealthy instance from service-wide
+impact. Verify actual impact through request, queue or availability signals.
+Document gaps in collection or clock alignment. Group recurring events by
+stable source and reason, preserving counts, first/last occurrence, affected
+instances and recovery. Route actionable alerts to an owner and a safe first
+check. Keep raw host output, configuration dumps and commands out of alerts.
+
+Sections 12.2–12.6 define the structured events emitted by owned code.
+Platform-native records keep their source format and documented mapping.
 
 ### 12.2 Log-level contract
 
@@ -74,7 +109,7 @@ Every event includes these base fields:
 | `timestamp` | ISO-8601 UTC time when the emitter recorded the event. |
 | `level` | `trace`, `debug`, `info`, `warn`, `error`, or `fatal`. |
 | `service` | Stable service or deployable process name. |
-| `runtime` | `web`, `realtime`, `mobile`, `worker`, `scheduler`, `migration`, or `script`. |
+| `runtime` | `web`, `api`, `realtime`, `mobile`, `worker`, `scheduler`, `migration`, or `script`. |
 | `environment` | `local`, `test`, `staging`, or `production`. |
 | `version` | Build/commit identifier. |
 | `event` | Stable dot-separated event name. |
@@ -95,6 +130,8 @@ Add the applicable context:
 | `impersonator_id` | Actual acting identity when a represented actor is in use. |
 | `source` | Approved network/client context such as trusted client IP representation, trusted proxy ID, normalized user-agent family, client type, and client version. |
 | `action` | Stable operation name such as `order.create` or `permission.assign`. |
+| `stage` | Registered step reached when the operation stopped or changed course. |
+| `effect` | Confirmed state of the relevant write or external effect. Record `unknown` when confirmation is missing. Omit for reads. |
 | `target` | Business-safe target type and opaque ID; never the complete object. |
 | `http` | Method, normalized route, and status code. |
 | `result` | Response-envelope `success`, numeric `code`, safe reason, and registered retryability. |
@@ -130,8 +167,32 @@ Presence rules:
   context when the runtime exposes them.
 - Client/source fields are included only when their monitoring, security, audit,
   or support value is documented and the privacy contract permits them.
-- Unexpected failures include `result`, `error`, and all safe operation context
-  needed to identify the failed boundary.
+- Unexpected failures include `error` and the safe context needed to locate
+  the failed boundary. Include `result` for an operation with a registered
+  result contract. A startup failure before any request has no HTTP result.
+
+#### 12.3.1 Diagnostic wording
+
+- Make the summary understandable when read alone in a list. Name the
+  operation and the observed outcome. For a problem, include the failed
+  step or known reason and the consequence where known. Avoid bare
+  “Something went wrong”, “Failed”, “Success” or “Request completed”.
+  Keep variable details in structured fields. Never interpolate unrestricted
+  input, raw exceptions or dependency text into a message.
+- Record a bounded reason for handled failures and the actual failing
+  component for unexpected ones. Include `stage` for multi-step failures
+  and `effect` for consequential writes. Preserve the distinction between
+  the initiating actor, represented actor, subject and executing service.
+  Do not turn an affected person's identity into the actor.
+- A retryable dependency error does not establish that a business command
+  can be replayed. If the write outcome is unknown, mark the command
+  non-retryable pending reconciliation. Correlate the later resolution with
+  the original operation. Record attempt and limit when retrying. Distinguish
+  an attempt from final exhaustion, recovery or a duplicate safely suppressed.
+- Put the next diagnostic step in the event catalog or runbook. Include it
+  in an actionable alert with the affected scope and observed impact.
+  Preserve the cause as unknown if the evidence only identifies a symptom.
+  Do not require debug logging to understand an ordinary failure.
 
 Use dot-separated event names such as:
 
@@ -169,7 +230,11 @@ Use dot-separated event names such as:
 - `integration.request.failed`
 - `process.startup.failed`
 
-### 12.4 Example request event
+### 12.4 Example request events
+
+Follow each `request_id` back to its response in Section 10.1.3. The
+application records one terminal event for each attempt. A successful
+creation includes the confirmed target.
 
 ```json
 {
@@ -184,8 +249,8 @@ Use dot-separated event names such as:
   "zone": "ap-southeast-a",
   "instance_id": "orders-web-7d9f",
   "event": "http.request.completed",
-  "message": "Request completed",
-  "request_id": "req_01...",
+  "message": "Order created.",
+  "request_id": "req_01JABCXYZ123",
   "trace_id": "tr_01...",
   "span_id": "sp_01...",
   "actor_id": "usr_01...",
@@ -200,9 +265,10 @@ Use dot-separated event names such as:
     "client_version": "2026.07.30"
   },
   "action": "order.create",
+  "effect": "committed",
   "target": {
     "type": "order",
-    "id": "ord_01..."
+    "id": "ord_01JABCXYZ123"
   },
   "http": {
     "method": "POST",
@@ -215,6 +281,42 @@ Use dot-separated event names such as:
     "retryable": false
   },
   "duration_ms": 84
+}
+```
+
+A rejected input needs a correction. Record the rule that failed without
+the submitted value, raw body or exception stack.
+
+```json
+{
+  "schema_version": 1,
+  "timestamp": "2026-07-30T10:15:22.000Z",
+  "level": "warn",
+  "service": "orders",
+  "runtime": "web",
+  "environment": "production",
+  "version": "git:abc1234",
+  "region": "ap-southeast",
+  "zone": "ap-southeast-a",
+  "instance_id": "orders-web-7d9f",
+  "event": "api.result.warned",
+  "message": "Order creation stopped because the quantity was below the minimum.",
+  "request_id": "req_01JABCXYZ124",
+  "actor_id": "usr_01...",
+  "actor_type": "staff",
+  "tenant_id": "org_01...",
+  "action": "order.create",
+  "stage": "validation",
+  "effect": "not_applied",
+  "target": { "type": "order" },
+  "http": { "method": "POST", "route": "/api/orders", "status_code": 200 },
+  "result": {
+    "success": false,
+    "code": 1001,
+    "reason": "quantity_below_minimum",
+    "retryable": false
+  },
+  "duration_ms": 3
 }
 ```
 
@@ -244,13 +346,19 @@ Example:
   "runtime": "web",
   "environment": "production",
   "version": "git:abc1234",
+  "region": "ap-southeast",
+  "zone": "ap-southeast-a",
+  "instance_id": "orders-web-7d9f",
   "event": "http.request.failed",
-  "message": "Order creation failed unexpectedly",
-  "request_id": "req_01...",
-  "trace_id": "tr_01...",
+  "message": "Order creation timed out waiting for commit confirmation.",
+  "request_id": "req_01JABCXYZ125",
+  "trace_id": "tr_02...",
   "actor_id": "usr_01...",
+  "actor_type": "staff",
   "tenant_id": "org_01...",
   "action": "order.create",
+  "stage": "commit",
+  "effect": "unknown",
   "http": {
     "method": "POST",
     "route": "/api/orders",
@@ -259,25 +367,35 @@ Example:
   "result": {
     "success": false,
     "code": 9000,
-    "retryable": true
+    "reason": "commit_unconfirmed",
+    "retryable": false
   },
   "error": {
     "type": "DatabaseTimeoutError",
-    "technical_code": "connection_timeout",
-    "message": "Database operation timed out",
+    "technical_code": "commit_timeout",
+    "message": "No commit acknowledgement arrived before the deadline.",
     "component": "order_repository",
-    "operation": "insert_order",
-    "retryable": true,
+    "operation": "commit",
+    "retryable": false,
     "fingerprint": "database-timeout:orders:create",
     "cause": {
-      "type": "ConnectionTimeoutError",
-      "technical_code": "pool_timeout"
+      "type": "TimeoutError",
+      "technical_code": "deadline_exceeded"
     },
     "stack": "restricted server-side stack"
   },
   "duration_ms": 5032
 }
 ```
+
+Use the request ID to find this attempt. A separate stable command identity
+is needed to reconcile the write across attempts. A request ID alone gives
+no guarantee against duplication.
+
+In this case, reconcile the original command through the authoritative store
+before any new attempt. A failure acquiring a connection before the first
+write would have a different stage and effect. Do not combine those cases
+into one diagnosis or infer either from HTTP status alone.
 
 ### 12.6 Logging rules
 
@@ -287,8 +405,13 @@ Example:
 - Carry request, trace, actor, tenant, and job correlation through services,
   repositories, integrations, outbox rows, and enqueued jobs without putting
   credentials into the context.
-- Emit one completion event per normal request. Add a start event only for
-  genuinely long-running diagnostics.
+- Emit one terminal request event per attempt. The handled warning or
+  unexpected failure is itself the terminal event. Avoid a second generic
+  completion line. Keep separate job attempts and later reconciliation
+  outcomes correlated. Reserve start events for long-running operations.
+- Keep routine polling, successful probes and progress noise out of incident
+  streams. Use metrics for frequency and duration. Group repeated alerts
+  without discarding required request events, failure detail or audit records.
 - Emit HTTP `200`, `success: true`, `code: 0` at `info`.
 - Emit HTTP `200`, `success: false`, non-zero code at `warn`; include code,
   action, normalized route, target type when safe, and request ID without an
@@ -340,6 +463,23 @@ Example:
   HTTP `500` error rate, fatal-process rate, and retry alert thresholds.
   Dashboards group handled warnings by numeric result code, action, normalized
   route, service, and safe scope—not raw message text.
+
+#### 12.6.1 Verify the diagnostic path
+
+Use controlled inputs for a success, a handled rejection and an unexpected
+failure at each changed boundary. Include a lost acknowledgement for affected
+writes. Inspect the serialized output from the real logger after redaction.
+Verify severity, stage, outcome, correlation, one owning completion per attempt
+and absence of duplicate stacks. Pass harmless sentinel values through nested
+errors, headers and payloads. Assert they are absent from every selected sink,
+also when formatting fails. Keep test artifacts free of real private data.
+
+For system logging changes, exercise a controlled restart or health transition
+in an isolated runtime. Starting with the symptom, find the process and
+revision in platform output, correlate with affected application events, and
+confirm recovery or identify missing evidence. Prove collector ingestion,
+alert grouping and resolution separately when in scope. Local output alone
+cannot establish delivery to a hosted collector or an on-call recipient.
 
 ### 12.7 Durable activity/audit records are not application logs
 

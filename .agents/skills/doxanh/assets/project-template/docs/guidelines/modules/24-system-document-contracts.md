@@ -6,9 +6,14 @@ actually owns. `nuxt-api` owns the Nuxt/Nitro server implementation baseline;
 `nuxt-web` and `flutter-native` may instead consume a documented external API.
 Describe external contracts and trust boundaries without claiming ownership of
 their server, database, activity store, or deployment. PostgreSQL/Drizzle and
-server-process details below apply to the owned API/data profile. A native local
-store documents its actual schema, retention, migrations, and recovery in the
-mobile contract; it does not acquire a fictional PostgreSQL backend.
+server-process details below apply to the owned API/data profile. For an owned native database, chapter 32
+records the actual platform schema, fields, keys, indexes, migrations and
+read/write paths. Apply the data contracts below to that store using its own
+types and enforcement mechanisms. Mark server-only mechanisms inapplicable.
+For mixed ownership, qualify each DATA ID and source path by store and check
+each against its own schema. Chapter 37 links to these definitions and owns
+device retention, sync and recovery. Preferences or secure key storage alone
+do not activate a database chapter.
 
 `system-architecture.md` must include:
 
@@ -855,6 +860,7 @@ Use two related envelopes, each with a distinct purpose:
 ```json
 {
   "kind": "command_result",
+  "version": 1,
   "message_id": "msg_01...",
   "success": false,
   "code": 1204,
@@ -933,4 +939,16 @@ It must define:
 - deployment-safe scheduler synchronization
 
 `mobile-platform-contract.md` owns cross-platform and native integration
-behavior. It must not duplicate Flutter source architecture.
+behavior. Link to the Flutter engineering chapter for implementation details.
+For each supported target, specify the following where applicable.
+
+- API environments and supported versions, session refresh, account changes,
+  device storage and what is cleared on sign-out
+- app links and notification destinations on cold start, resume, expired
+  sessions and denied access
+- platform permissions, denial and interruption recovery, analytics consent
+  and data sent to external services
+- offline visibility, draft preservation, reconciliation of pending writes,
+  local migration failure, retention and recovery after restart
+- distribution channel, signing owner, minimum supported build, upgrade path
+  and the device evidence needed for release

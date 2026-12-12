@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { validateLockMetadata } from './lock-metadata.mjs'
 import { createHash } from 'node:crypto'
 import {
   lstat,
@@ -146,7 +147,7 @@ async function sourcePackage() {
   }
   if (sourceErrors.length > 0) throw new Error(sourceErrors.join('; '))
 
-  return { metadata, projectPaths }
+  return { metadata, projectPaths, skillContractPaths }
 }
 
 async function canonicalDirectory(input, label, create = false) {
@@ -214,7 +215,7 @@ async function writeAtomic(root, entry) {
   }
 }
 
-function validateLockEntries(lock, field, errors) {
+function validateLockEntries(lock, field, allowed, errors) {
   if (!Array.isArray(lock[field])) {
     errors.push(`lock ${field} must be an array`)
     return
@@ -230,59 +231,38 @@ function validateLockEntries(lock, field, errors) {
       errors.push(`lock ${field} contains an invalid entry`)
       continue
     }
+    if (!allowed.has(entry.path)) errors.push(`lock ${field} contains unowned path: ${entry.path}`)
     if (paths.has(entry.path)) errors.push(`lock ${field} repeats ${entry.path}`)
     paths.add(entry.path)
   }
 }
 
-function validateLock(lock) {
+function validateLock(lock, packageData) {
   const errors = []
-  if (![1, 2, 3].includes(lock.schema_version)) {
-    errors.push('lock schema_version must be 1, 2, or 3')
-  }
-  if (lock.name !== 'doxanh-project-standards') errors.push('lock name is invalid')
-  if (!/^\d+\.\d+\.\d+$/u.test(lock.version ?? '')) errors.push('lock version is invalid')
-  if (typeof lock.repository_root !== 'string') errors.push('lock repository_root is invalid')
+  validateLockMetadata(lock, errors)
+  const projectPaths = new Set([...packageData.projectPaths, ...retiredConsumerPaths])
   if ([1, 2].includes(lock.schema_version)) {
     if (!/^[a-f0-9]{64}$/u.test(lock.project_template_sha256 ?? '')) {
       errors.push('lock project_template_sha256 is invalid')
     }
-    validateLockEntries(lock, 'project_files', errors)
+    validateLockEntries(lock, 'project_files', projectPaths, errors)
   }
   if (lock.schema_version === 1) {
-    validateLockEntries(lock, 'repository_skill_files', errors)
+    const paths = [
+      ...packageData.skillContractPaths,
+      'assets/project-standards.json',
+      ...[...projectPaths].map(path => `assets/project-template/${path}`),
+    ]
+    const skillPaths = new Set(paths.map(path => `${legacyRepoSkillPath}/${path}`))
+    validateLockEntries(lock, 'repository_skill_files', skillPaths, errors)
     if (!/^[a-f0-9]{64}$/u.test(lock.skill_contract_sha256 ?? '')) {
       errors.push('schema 1 lock skill_contract_sha256 is invalid')
-    }
-  }
-  if ([2, 3].includes(lock.schema_version)) {
-    if (lock.repository_skill_files !== undefined) {
-      errors.push('schema 2 or 3 lock must not contain repository_skill_files')
-    }
-    if (
-      !['doxanh', 'project-guideline-workflow'].includes(lock.skill?.name)
-      || lock.skill?.distribution !== 'user-scope'
-      || lock.skill?.repository_path !== `.agents/skills/${lock.skill?.name}`
-      || !/^[a-f0-9]{64}$/u.test(lock.skill?.contract_sha256 ?? '')
-    ) {
-      errors.push('lock skill distribution metadata is invalid')
-    }
-  }
-  if (lock.schema_version === 3) {
-    if (lock.consumer_mode !== 'reference-only') {
-      errors.push('schema 3 lock consumer_mode must be reference-only')
-    }
-    if (!/^[a-f0-9]{64}$/u.test(lock.guideline_package_sha256 ?? '')) {
-      errors.push('schema 3 lock guideline_package_sha256 is invalid')
-    }
-    if (lock.project_files !== undefined || lock.project_template_sha256 !== undefined) {
-      errors.push('schema 3 lock must not contain copied project files')
     }
   }
   if (errors.length > 0) throw new Error(errors.join('; '))
 }
 
-async function readLock(projectRoot) {
+async function readLock(projectRoot, packageData) {
   const lockPath = resolve(projectRoot, lockFilename)
   if (!await exists(lockPath)) {
     throw new Error(`${lockFilename} is missing; use install for a new project`)
@@ -292,7 +272,16 @@ async function readLock(projectRoot) {
     throw new Error(`${lockFilename} must be a regular file`)
   }
   const lock = await readJson(lockPath, 'installation lock')
-  validateLock(lock)
+  validateLock(lock, packageData)
+  const metadata = packageData.metadata
+  if (lock.schema_version === 3 && lock.version === metadata.version) {
+    if (lock.skill.name !== metadata.skill_name || lock.skill.contract_sha256 !== metadata.skill_contract_sha256) {
+      throw new Error('installed skill contract differs from the available release at the same version')
+    }
+    if (lock.guideline_package_sha256 !== metadata.project_template_sha256) {
+      throw new Error('installed project fingerprint differs from the available release at the same version')
+    }
+  }
   return lock
 }
 
@@ -304,6 +293,10 @@ async function resolveRoots(existingLock) {
     : projectRoot
   const repoInput = option('--repo-root') ?? storedRepositoryRoot
   const repositoryRoot = await canonicalDirectory(repoInput, 'repository root', command === 'install')
+  if (existingLock && (repositoryRoot !== storedRepositoryRoot
+    || normalizePath(relative(projectRoot, repositoryRoot) || '.') !== existingLock.repository_root)) {
+    throw new Error('repository root differs from the project lock')
+  }
   if (!isWithin(repositoryRoot, projectRoot)) {
     throw new Error('project root must be the repository root or a directory inside it')
   }
@@ -360,7 +353,7 @@ async function install(packageData) {
 async function checkInstalled(packageData) {
   const targetInput = option('--target') ?? process.cwd()
   const projectRoot = await canonicalDirectory(targetInput, 'project root')
-  const lock = await readLock(projectRoot)
+  const lock = await readLock(projectRoot, packageData)
   const roots = await resolveRoots(lock)
   const legacyProjectEntries = lock.schema_version <= 2 ? lock.project_files : []
   const legacySkillEntries = lock.schema_version === 1
@@ -381,23 +374,7 @@ async function checkInstalled(packageData) {
       `installed version ${lock.version} differs from available version ${packageData.metadata.version}; run update`,
     )
   }
-  if (
-    lock.version === packageData.metadata.version
-    && (lock.schema_version === 3
-      ? lock.guideline_package_sha256
-      : lock.project_template_sha256) !== packageData.metadata.project_template_sha256
-  ) {
-    errors.push('installed project fingerprint differs from the available release')
-  }
-  const installedSkillFingerprint = lock.schema_version === 1
-    ? lock.skill_contract_sha256
-    : lock.skill.contract_sha256
-  if (
-    lock.version === packageData.metadata.version
-    && installedSkillFingerprint !== packageData.metadata.skill_contract_sha256
-  ) {
-    errors.push('installed skill contract differs from the available release')
-  }
+  if (lock.schema_version !== 3) errors.push('legacy installation requires migration to a reference-only lock')
   if (errors.length > 0) throw new Error(errors.join('; '))
   console.log(`Verified ${lock.name} ${lock.version}: reference-only consumer lock and user-scoped skill contract.`)
 }
@@ -442,7 +419,7 @@ async function referenceOnlyErrors(projectRoot, paths) {
 async function update(packageData) {
   const targetInput = option('--target') ?? process.cwd()
   const projectRoot = await canonicalDirectory(targetInput, 'project root')
-  const lock = await readLock(projectRoot)
+  const lock = await readLock(projectRoot, packageData)
   const roots = await resolveRoots(lock)
   const legacyProjectEntries = lock.schema_version <= 2 ? lock.project_files : []
   const legacySkillEntries = lock.schema_version === 1
@@ -467,8 +444,6 @@ async function update(packageData) {
 
   const alreadyCurrent = lock.schema_version === 3
     && lock.version === packageData.metadata.version
-    && lock.guideline_package_sha256 === packageData.metadata.project_template_sha256
-    && lock.skill.contract_sha256 === packageData.metadata.skill_contract_sha256
   if (command === 'preflight') {
     console.log('Project update preflight passed; no files changed.')
     return

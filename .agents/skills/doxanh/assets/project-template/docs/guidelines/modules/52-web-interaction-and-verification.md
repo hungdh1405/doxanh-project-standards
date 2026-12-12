@@ -2,19 +2,20 @@
 ### 8.10 UI copy and content
 
 This section is the canonical contract for `UI-COPY-001`. It applies to every
-rendered localized string. Review and test the affected copy and shared consumers
+rendered localized string alongside the wording rules in Section 4.7.
+Review and test the affected copy and shared consumers
 under `VERIFY-SCOPE-001`; universal applicability does not require reviewing
 unrelated screens again after each edit.
 
 - Product UI is not documentation.
-- Use active, consistent action labels: `Save changes`, `Publish`, `Retry`.
+- Use active, consistent action labels. Only offer retry when safe.
 - Label the immediate next step in the current state, not a later outcome.
   Opening a review step is not yet saving or paying. Keep one primary action
   per task context, related controls together, and support/navigation actions
   secondary. Remove duplicate actions, repetitive statuses, irrelevant fields
   and filler; retain material confirmations, consent and security boundaries.
-- Keep the same action word through button, confirmation, toast, history, and
-  activity-history copy.
+- Keep the action meaning consistent through buttons, confirmations, feedback
+  and history. Use the appropriate tense for each outcome.
 - Use the canonical actor, scope, entity, state, and action labels from the
   project glossary and closed i18n registries on every screen, filter, badge,
   confirmation, notification, export, and activity view. The same actor must
@@ -47,18 +48,25 @@ unrelated screens again after each edit.
 - Do not expose a generator's assumptions as UI labels. Country, locale,
   currency, timezone, role, and scope defaults belong in approved initialization
   and settings contracts; ordinary pages show the effective user-facing value.
-- Do not add lorem ipsum, dummy paragraphs, fake instructions, or unexplained
-  sample values.
+- Start with the task, its current data and the available action. Omit a
+  subtitle that paraphrases the title, a card heading that duplicates the only
+  field label, and instructions that merely describe visible controls.
+  Remove unused containers, dividers and reserved space with the copy.
 - Do not add "How this works", "Before you start", step explanations, or helper
   cards above the task unless risk or genuine complexity requires them.
 - Do not repeat actor or registered scope context in the page header when the
   shell already shows it.
 - Do not expose database IDs, tokens, queue names, field keys, or internal status
   codes unless the workflow requires them.
-- Empty states tell the user what can happen next.
-- Errors state what happened and how to recover.
-- One label labels; one example demonstrates. Do not make text perform several
-  jobs.
+- Distinguish an empty collection, no matches, denied access and unavailable
+  data. Show the relevant action only when available. Preserve the query or
+  draft where appropriate. Never fill an empty or failed view with demo data.
+- Apply Section 4.7 to field labels and format examples. Associate essential
+  help and validation with the input. Check the accessible description after
+  focus and after a correction to catch duplicate or stale announcements.
+- Explain a correction at the point of failure. Preserve the affected value
+  where safe. For an uncertain write, offer the supported status check or
+  recovery route. Avoid encouraging another submission until reconciled.
 - Every helper sentence must state an input constraint, material consequence,
   decision, recovery action, consent, or risk that is not already visible. If
   it only repeats a label, narrates the page, explains implementation, or
@@ -239,9 +247,9 @@ Enforcement is mandatory:
   minimum phone targets and separation, long localized labels, disabled and
   pending stability, focus return, and light/dark rendering
 - Playwright exercises representative form and confirmation footers at phone,
-  tablet, and desktop widths; cancellation must send no request, confirmation
-  must send exactly one request, and the expected rendered plus durable result
-  must be verified
+  tablet, and desktop widths. Prove cancellation sends no mutation request,
+  confirmation executes one command, and the rendered and durable results
+  agree. Count requests per Section 13.3.
 
 Maintain this inventory for important workflows:
 
@@ -371,7 +379,7 @@ control contract as `UI-CONTROL-001`.
   useful identifiers, and the screen contract must define keyboard/touch,
   loading, empty-result, disabled-option, and clear behavior. Do not use a
   native/custom select or an unfilterable `Select` for a long list.
-- Keep labels visible; placeholders are examples, not labels.
+- Keep labels visible. Apply the input and format guidance in Section 8.10.
 - Use correct `type`, `inputmode`, `autocomplete`, and locale-aware formatting.
 - Use VeeValidate and Zod for substantial client forms through the integration
   supported by the project's pinned major. VeeValidate v5 accepts compatible
@@ -413,7 +421,9 @@ This section is the canonical contract for `UI-ACCESS-001`.
 - Keep one clear `h1` and a logical heading hierarchy.
 - Provide a skip-to-main-content link in navigation-heavy layouts.
 - Preserve visible focus rings.
-- Match keyboard order to visual order.
+- Match keyboard order to the visual reading order except for the shared
+  phone footer in Section 8.11.2. Verify its safe dismissal first in keyboard
+  traversal and its primary action first in the visual stack.
 - Support keyboard operation, Escape dismissal, and focus return for overlays.
 - Provide accessible names for icon-only actions.
 - Give meaningful images useful alt text and decorative images empty alt text.
@@ -512,7 +522,9 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
   states, links, exports, and drill-downs come from the same server-authorized
   actor/scope projection; cross-boundary identities are redacted unless a
   separate permission explicitly allows them.
-- [ ] Real product content is used.
+- [ ] Real product content is used. Inspect empty, focused, populated and
+  invalid fields. Each remaining hint has a distinct job. No fixture value
+  appears as product copy, a prefilled answer or a missing-data fallback.
 - [ ] No lorem ipsum, dummy metrics, explanation-heavy helper cards, internal wording, or third-person narration of the current user remains.
 - [ ] Effective values are shown without redundant `default` language; policy
   rationale appears only when it is required for informed action or recovery.
@@ -576,8 +588,8 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
 - [ ] Confirmation copy names the action, target, material effect, and bulk
   selection scope; buttons use `Cancel` and an explicit verb rather than
   generic “Are you sure?”, `Yes`, `OK`, or `Continue`.
-- [ ] Invalid input does not open confirmation; cancel/dismiss sends no request
-  and restores focus; confirm sends exactly one request and hands off to the
+- [ ] Invalid input does not open confirmation; cancel/dismiss sends no mutation
+  request and restores focus. Confirm executes one command and hands off to the
   global loading overlay.
 - [ ] Every form and overlay action row uses the shared Section 8.11.2 footer;
   content remains above the action-only footer, and no explanatory-text/action

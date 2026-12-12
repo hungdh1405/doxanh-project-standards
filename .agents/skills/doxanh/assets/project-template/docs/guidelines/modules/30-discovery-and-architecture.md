@@ -143,7 +143,7 @@ GDL-053 in its own runnable workspace and requires none of these Nuxt files.
 │   │   └── producers/
 │   ├── validation/             # Zod request schemas and envelope mapping
 │   └── utils/
-├── realtime/                   # only when the realtime protocol is active
+├── realtime/                   # only for an owned WebSocket gateway
 │   ├── index.ts                # dedicated gateway process entry
 │   ├── gateway/
 │   ├── protocol/               # frame schemas, registry, close codes
@@ -192,8 +192,7 @@ when their capability is inactive. Keep browser application code under
 `app/`. Keep `compose.yaml`, `Dockerfile`, `.dockerignore`, `.env.example`, and
 `Makefile` at the runnable project root. In a declared monorepo, place them at
 the workspace root or Nuxt application root consistently and document the one
-command entry point. Add `realtime/` only when `docs/realtime-protocol.md` is
-active.
+command entry point. Add `realtime/` only for a dedicated gateway under Section 10.8.
 
 ### 6.2 Dependency direction
 
@@ -449,8 +448,8 @@ The mandatory sequence is:
 
 Confirmation-dialog content must:
 
-- use a specific localized title such as “Create menu item?”, “Save changes to
-  Green Curry?”, or “Delete Green Curry?” rather than “Are you sure?”
+- use a specific localized title naming the action and target instead of
+  a generic “Are you sure?”
 - name the entity/action and current tenant/scope when ambiguity could affect
   the wrong record
 - state the material result, irreversible effect, downstream consequence, or

@@ -3,7 +3,10 @@
 
 When a project exposes more than one audience entry, invitation, pairing flow,
 public resource, deep link, QR destination, or device/display entry, create one
-canonical registry in `docs/ui-system.md`:
+canonical registry in `docs/ui-system.md` for a project with UI. For an
+API-only issuer, put it in `docs/api-contract.md` and identify externally
+owned discovery and presentation. Link from the architecture chapter. Test
+only the responsibilities the project owns and its documented integrations.
 
 | Entry ID | Audience and purpose | Canonical host/path | Discovery/share surface | Authentication or proof | Expiry/revocation | Environment resolution | Owner/tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |

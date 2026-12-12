@@ -6,10 +6,10 @@
   "entry_template_path": "docs/guidelines/entry-template.md",
   "agent_instructions_template_path": "docs/guidelines/AGENTS.template.md",
   "semantic_baseline": {
-    "sha256": "715aabc4383d78cca90f4a27359849e1ed3bb22fbb727ad77641df7dc2f04fdf",
-    "bytes": 621264,
-    "lines": 10638,
-    "meaning": "Doxanh 6.0.2 preserves the phase-aware release and evidence-reuse contracts while making commit/push a mandatory source-review transition rather than a test trigger. Repository status and intended source/staged diffs are reviewed again; only a named uncertainty, changed boundary, or hook/generator edit reopens the smallest affected check. Semantic diff reviewed 2026-09-16 against the user's approved generic verification correction; existing project exceptions and risk-scoped scope selection remain intact."
+    "sha256": "77b2e763ac9b23e3a2a8270c20eea63eac4bb8b5656d8d7add601519b8c93a60",
+    "bytes": 654932,
+    "lines": 11133,
+    "meaning": "Doxanh 6.3.0 unifies product wording review across clients, correlates request and log examples, verifies mapped content and screenshot containers and reports manual example coverage. Complete edition reviewed 2026-12-13 against the local 6.2.0 edition."
   },
   "profiles": {
     "required": [
@@ -41,7 +41,8 @@
     "ui_required": ["UI-VISUAL-001", "UI-DENSITY-001", "UI-RESP-001", "UI-ACTION-001", "UI-COPY-001", "UI-CONTROL-001", "UI-COLLECTION-001", "UI-STATE-001", "UI-ACCESS-001"],
     "always": [
       "GDL-000",
-      "GDL-080"
+      "GDL-080",
+      "GDL-110"
     ],
     "dependencies": {
       "GDL-065": [
@@ -52,6 +53,12 @@
       ]
     },
     "rules": {
+      "PRODUCT-COPY-001": ["GDL-021"],
+      "LOG-DIAGNOSTICS-001": ["GDL-070", "GDL-071"],
+      "API-CONTRACT-001": ["GDL-060", "GDL-070", "GDL-071"],
+      "AI-GROUNDING-001": ["GDL-070", "GDL-080"],
+      "PERF-EVIDENCE-001": ["GDL-090"],
+      "FILE-LIFECYCLE-001": ["GDL-060", "GDL-067", "GDL-070"],
       "VERIFY-SCOPE-001": [
         "GDL-080"
       ],
@@ -78,13 +85,14 @@
       "UI-STATE-001": [],
       "UI-ACCESS-001": [],
       "TIME-PRESENTATION-001": [],
-      "DATA-CONCURRENCY-001": [],
-      "DATA-REFERENCE-001": [],
+      "DATA-CONCURRENCY-001": ["GDL-060", "GDL-070"],
+      "DATA-REFERENCE-001": ["GDL-060", "GDL-070"],
       "AUTH-SESSION-001": [
         "GDL-070"
       ],
       "ENTRY-SHARE-001": [
-        "GDL-041"
+        "GDL-041",
+        "GDL-070"
       ],
       "COMMERCIAL-001": [
         "GDL-022"
@@ -92,6 +100,7 @@
     },
     "profile_rules": {
       "nuxt-web": {
+        "ENTRY-SHARE-001": ["GDL-040"],
         "UI-VISUAL-001": [
           "GDL-050",
           "GDL-052"
@@ -162,6 +171,9 @@
         ]
       },
       "flutter-native": {
+        "LOG-DIAGNOSTICS-001": ["GDL-053"],
+        "ENTRY-SHARE-001": ["GDL-053"],
+        "FILE-LIFECYCLE-001": ["GDL-053"],
         "UI-VISUAL-001": [
           "GDL-053"
         ],
@@ -251,6 +263,8 @@
       "implementation_details_forbidden": true,
       "policy_narration_forbidden_by_default": true,
       "complete_rendered_copy_review": true,
+      "examples_omitted_by_default": true,
+      "fixture_content_forbidden": true,
       "canonical_actor_scope_vocabulary": true,
       "raw_or_humanized_technical_keys_forbidden": true,
       "competing_synonyms_rejected": true

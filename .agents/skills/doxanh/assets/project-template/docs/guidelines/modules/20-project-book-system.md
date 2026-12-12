@@ -108,20 +108,22 @@ Every canonical Markdown chapter must begin with a real metadata block:
 ```md
 # Document title
 
-> Chapter: <ID>
-> Lifecycle: Draft | In review | Approved | Superseded | Deprecated
-> Implementation: Proposed | Not started | In progress | Implemented | Verified | N/A
-> Owner: <role or person>
-> Reviewers: <roles or people>
-> Last reviewed: YYYY-MM-DD
-> Canonical for: <one-sentence responsibility>
-> Depends on: <relative links or None>
-> Produces: <relative links or consumers>
-> Evidence: <links, or Not tested — reason, owner, and target>
+> Chapter: `<ID>`\
+> Lifecycle: Draft | In review | Approved | Superseded | Deprecated\
+> Implementation: Proposed | Not started | In progress | Implemented | Verified | N/A\
+> Owner: `<role or person>`\
+> Reviewers: `<roles or people>`\
+> Last reviewed: YYYY-MM-DD\
+> Canonical for: `<one-sentence responsibility>`\
+> Depends on: `<relative links or None>`\
+> Produces: `<relative links or consumers>`\
+> Evidence: `<links, or Not tested — reason, owner, and target>`
 
 [Previous](./previous.md) · [Book](./README.md) · [Next](./next.md)
 ```
 
+Keep one field per line. The trailing backslash is a Markdown line break. Exclude it
+when reading the value. Replace placeholder text and its backticks.
 Use `Lifecycle` for document approval and `Implementation` for actual delivery.
 An approved design may still be not started; implemented behavior may still be
 unverified. `Verified` requires named evidence, environment, and date.
@@ -380,6 +382,10 @@ Manifest rules:
 - Collection indexes use the assigned whole-number ID. Children use stable
   string IDs such as `22.01`, `23.01`, `52.01`, or `53.01` in explicit order.
 - Required chapters use `activation.state: active`.
+- An undecided capability stays in the product decision table and the
+  Section 4.18 clarification register. Keep its skeleton in draft and block
+  manifest completion for that scope until an active or inactive decision is
+  available. Never invent an activation, owner or date to pass validation.
 - Fixed-path conditional chapters still have a real file. Variable collections
   follow the family decision above and contain only identified children. When
   a fixed chapter or collection index is inactive, use
@@ -435,7 +441,7 @@ Recommended chapter assignment:
 | `01` | root `README.md` |
 | `10` | `docs/product-spec.md` |
 | `11` | `docs/glossary.md` |
-| `12` | `docs/domain/<domain>-spec.md` |
+| `12.xx` | One stable ID per identified `docs/domain/<domain>-spec.md`. Preserve existing stable IDs. |
 | `13` | `docs/module-breakdown.md` |
 | `14` | `docs/mvp-phases.md` |
 | `15` | `docs/requirements-traceability.md` |
@@ -465,6 +471,11 @@ Recommended chapter assignment:
 | `51` | `docs/production-readiness.md` |
 | `52` | `docs/runbooks/README.md`; individual runbooks use `52.xx` entries. |
 | `53` | `docs/adr/README.md`; individual ADRs use `53.xx` entries. |
+
+In reading paths, `12` means all registered domain chapters in manifest
+order. When none exist, link directly to the next chapter and record the
+family decision on the cover. Do not generate a dummy domain or a link to a
+missing index.
 
 Default reading paths:
 

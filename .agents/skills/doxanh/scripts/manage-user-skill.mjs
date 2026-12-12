@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { validateLockMetadata } from './lock-metadata.mjs'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
@@ -425,16 +426,13 @@ async function assertReplaceable(state, home, source) {
 
 async function resolveLocked(home) {
   const lockPath = resolve(option('--target'), '.doxanh-project-standards.json')
-  if ((await lstat(lockPath)).isSymbolicLink()) throw new Error('project lock must not be a symlink')
+  const details = await lstat(lockPath)
+  if (details.isSymbolicLink() || !details.isFile()) throw new Error('project lock must be a regular file')
   const lock = JSON.parse(await readFile(lockPath, 'utf8'))
-  if (lock.schema_version !== 3 || lock.name !== 'doxanh-project-standards'
-    || !/^\d+\.\d+\.\d+$/u.test(lock.version ?? '')
-    || !/^[a-f0-9]{64}$/u.test(lock.guideline_package_sha256 ?? '')
-    || !/^[a-f0-9]{64}$/u.test(lock.skill?.contract_sha256 ?? '')
-    || ![skillName, legacySkillName].includes(lock.skill?.name)
-    || lock.skill?.distribution !== 'user-scope'
-    || lock.skill?.repository_path !== `.agents/skills/${lock.skill?.name}`) {
-    throw new Error('version resolution requires a valid reference-only project lock')
+  const errors = []
+  validateLockMetadata(lock, errors)
+  if (lock.schema_version !== 3 || errors.length) {
+    throw new Error(`version resolution requires a valid reference-only project lock: ${errors.join('; ')}`)
   }
   const expected = { version: lock.version, skill_name: lock.skill.name, project_template_sha256: lock.guideline_package_sha256, skill_contract_sha256: lock.skill.contract_sha256 }
   return verifySnapshot(home, expected)

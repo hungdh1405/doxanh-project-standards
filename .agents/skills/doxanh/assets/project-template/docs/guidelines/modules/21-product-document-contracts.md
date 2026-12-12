@@ -49,6 +49,60 @@ label. Internal role keys, legacy event/tag keys, provider claims, and database
 values are not user-facing synonyms. Every other competing role title is
 forbidden until the product owner adds an explicit mapping.
 
+##### Product wording across channels
+
+Use `PRODUCT-COPY-001` for every message the product authors for a person.
+Follow the same approved facts and glossary through web and native screens,
+accessible names and announcements, validation, confirmations, emails, push
+and in-app notifications, activity views, reports, downloads, and print.
+Include human-facing text supplied by services, content stores and generators.
+For presentation, use Section 8.10 on web and Section 9 on native clients.
+Use Section 12 for diagnostics.
+
+- Identify the reader, what changed or needs attention, and the decision or
+  action they can take now. Start with the distinguishing fact. Remove a
+  sentence if the reader can still understand the outcome, decide and recover
+  safely without it. Do not fill optional text slots to match a template.
+- Use a familiar verb and the shortest unambiguous noun. Allow grammar and
+  tense to vary by language and channel. A command names the next action.
+  History states the verified outcome. A pending operation must not sound
+  complete. A failed response alone cannot establish whether a write applied.
+- Write one message per outcome on a surface. For validation, place the
+  correction by its field. Preserve any accessible summary needed for
+  navigation. Avoid repeating the same failure in a banner, toast and dialog.
+  Do not announce success for an ordinary read. Keep a receipt or persistent
+  status when the user needs proof, a reference or a follow-up action.
+- Give each input a persistent label. Omit placeholder text, sample values
+  and helper lines by default. Prefer an appropriate control, unit, mask or
+  concise constraint. If a required format is still ambiguous, allow one
+  short, locale-correct, non-personal example beside the field. Keep it
+  accessible while typing. Never repeat it in another hint or submit it
+  as a value.
+- Keep sample names, amounts, identifiers, explanatory annotations, fixture
+  records and prototype instructions in design or test materials. Never use
+  them as production defaults, empty states, translation fallbacks, exported
+  values or substitutes for missing data. An approved tutorial or explicit
+  demo can show clearly separated examples. Treat user-authored content as
+  data and preserve its meaning.
+- Choose detail for the destination and audience. A notification preview
+  may require less detail than an authenticated view. Preserve necessary
+  consequences, units, deadlines, consent, accessibility and recovery.
+  Keep technical diagnostics out of end-user copy. Give a safe support
+  reference only where usable. Never promise an action the recipient lacks.
+- For a whole-system wording review, inventory the actual output paths by
+  audience, channel, state and language. Trace each message to its owner and
+  affected consumers, including shared keys and assembled text. Inspect final
+  rendered outputs. Track missing coverage explicitly. For ordinary changes,
+  follow the affected subset under Section 13.7.2.
+- Judge the meaning in context. Trace suspect values back to their source
+  before removal. A sample in a translator note and a real value entered by
+  a user can resemble a leaked example. Inspect the empty state, enter a
+  value, trigger validation and reopen the saved result to distinguish them.
+  Check that removing clutter leaves the label, instructions needed for
+  recovery and accessible name intact.
+
+##### Domain, module, phase and traceability requirements
+
 Domain specifications contain detailed business behavior only. Frameworks,
 ORMs, UI libraries, and deployment choices belong elsewhere.
 

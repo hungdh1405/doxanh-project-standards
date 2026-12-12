@@ -1,8 +1,8 @@
 
 ### 10.9 Files and media
 
-Activate this capability only when the product stores, processes, or serves
-managed files. Static application assets do not require a customer-upload
+Use `FILE-LIFECYCLE-001` for this capability. Activate it only when the
+product stores, processes, or serves managed files. Static application assets do not require a customer-upload
 workflow. Document each active file kind in the existing API, database,
 security, and operations chapters; do not create a second source of truth.
 Server/storage implementation obligations apply to owned boundaries. For an

@@ -120,27 +120,31 @@ envelope:
 All five top-level fields are required. Do not add endpoint-specific top-level
 keys.
 
-Required successful-result shape:
+The creation examples below correspond to the three request events in
+Sections 12.4 and 12.5. Each request has its own correlation ID. These
+illustrations assume an authorized status check for an uncertain write.
+
+**Successful result**
 
 ```json
 {
   "success": true,
   "code": 0,
-  "message": "If this request is allowed, a verification email will arrive shortly.",
+  "message": "Order created.",
   "data": {
-    "challenge_type": "code"
+    "id": "ord_01JABCXYZ123"
   },
   "request_id": "req_01JABCXYZ123"
 }
 ```
 
-Required handled business/validation-result shape:
+**Handled business or validation result**
 
 ```json
 {
   "success": false,
   "code": 1001,
-  "message": "Please correct the highlighted fields.",
+  "message": "Check the quantity.",
   "data": {
     "field_errors": [
       {
@@ -153,19 +157,19 @@ Required handled business/validation-result shape:
       }
     ]
   },
-  "request_id": "req_01JABCXYZ123"
+  "request_id": "req_01JABCXYZ124"
 }
 ```
 
-Required unexpected-error shape:
+**Unexpected error with an unconfirmed write**
 
 ```json
 {
   "success": false,
   "code": 9000,
-  "message": "An unexpected error occurred. Try again or contact support with the request ID.",
+  "message": "We couldn't confirm your order. Check its status before placing another.",
   "data": null,
-  "request_id": "req_01JABCXYZ123"
+  "request_id": "req_01JABCXYZ125"
 }
 ```
 
@@ -186,7 +190,11 @@ Response-field rules:
   secrets, stack traces, provider payloads, internal paths, or unsafe personal
   data. Clients must not branch on message text. `docs/api-contract.md` must
   state whether the server localizes it from the request locale or returns one
-  documented fallback language.
+  documented fallback language. Follow Section 4.7 for human-facing text.
+  Render the applicable message once. Do not echo generic transport summaries
+  alongside a useful localized result or expose raw dependency errors.
+  For a write with unknown outcome, direct the user to the supported check or
+  reconciliation path. Only offer resubmission when the contract makes it safe.
 - `data` is the endpoint-specific payload. Use `null` when there is no payload.
   Put pagination, validation details, retry information, and other structured
   result details inside `data`, never in new top-level fields.
@@ -207,7 +215,7 @@ List results keep pagination inside `data`:
       "has_more": false
     }
   },
-  "request_id": "req_01JABCXYZ123"
+  "request_id": "req_01JABCXYZ126"
 }
 ```
 

@@ -78,6 +78,56 @@ test('focused dispatch rejects aggregates that hide unrelated checks', () => {
   assert.throws(() => planVerification(input), /aggregate cannot include itself|aggregate cycle/)
 })
 
+test('dispatch expands nested wrappers once and cannot repeat a passing or overlapping child', () => {
+  const input = fixture(true)
+  input.checks.push(check('inner', 'runtime', { expands_to: ['unit'] }),
+    check('outer', 'runtime', { expands_to: ['inner', 'api'] }))
+  input.impacts[1].checks.push('inner', 'outer')
+  input.requested_checks = ['book', 'outer']
+  const plan = planVerification(input)
+  input.requested_checks.push('unit')
+  assert.throws(() => planVerification(input), /repeat check unit/)
+  input.requested_checks.pop()
+  input.evidence = evidenceFor(plan, input.bindings).filter(row => row.check === 'unit')
+  assert.throws(() => planVerification(input), /rerun reusable evidence: unit/)
+  input.checks.at(-1).expands_to.push('unit')
+  assert.throws(() => planVerification(input), /aggregate repeats unit/)
+})
+
+test('phase binding also applies to optional live checks and rejects cross-phase wrappers', () => {
+  const input = releaseFixture()
+  const live = check('live-api', 'runtime', { phase: 'postdeploy' })
+  input.checks.push(live)
+  input.impacts[1].checks.push(live.id)
+  assert.throws(() => planVerification(input), /requires deployment binding/)
+  live.binding = 'deployment'
+  live.expands_to = ['api']
+  assert.throws(() => planVerification(input), /crosses deployment phases/)
+  live.expands_to = []
+  input.evidence = evidenceFor(planVerification(input), input.bindings)
+  input.bindings.deployment = 'deployment-b'
+  input.dispatch_phase = 'postdeploy'
+  input.requested_checks = ['deployed-identity', 'live-smoke', 'live-api']
+  assert.deepEqual(planVerification(input).selected.filter(row => row.action === 'run').map(row => row.id).sort(),
+    [...input.requested_checks].sort())
+  delete input.bindings.deployment
+  assert.throws(() => planVerification(input), /deployment and artifact identity/)
+  delete input.requested_checks
+  assert.doesNotThrow(() => planVerification(input))
+  live.phase = 'predeploy'
+  assert.throws(() => planVerification(input), /requires candidate binding/)
+})
+
+test('non-release work can neither select nor dispatch deployment checks', () => {
+  const input = fixture(true)
+  input.dispatch_phase = 'predeploy'
+  input.requested_checks = ['book', 'api', 'unit']
+  assert.throws(() => planVerification(input), /requires release context/)
+  delete input.requested_checks
+  Object.assign(input.checks[2], { phase: 'postdeploy', binding: 'deployment' })
+  assert.throws(() => planVerification(input), /requires release context/)
+})
+
 test('unknown paths, missing command mappings and cyclic dependencies fail closed', () => {
   const unmatched = fixture()
   unmatched.unmatched_paths = ['unknown.ts']
@@ -195,7 +245,7 @@ test('task reading narrows owners and rejects unknown IDs or silently enabled fe
   const run = (...args) => spawnSync(process.execPath, [planner, 'plan', ...args], { encoding: 'utf8' })
   const full = JSON.parse(run('--mode', 'project', '--profiles', 'nuxt-web,nuxt-api').stdout)
   const focused = JSON.parse(run('--mode', 'task', '--rules', 'VERIFY-SCOPE-001').stdout)
-  assert.deepEqual(focused.modules.map(row => row.id), ['GDL-000', 'GDL-080'])
+  assert.deepEqual(focused.modules.map(row => row.id), ['GDL-000', 'GDL-080', 'GDL-110'])
   assert.ok(focused.modules.length < full.modules.length / 2)
   assert.notEqual(run('--mode', 'task').status, 0)
   assert.notEqual(run('--mode', 'task', '--rules', 'TYPO-001').status, 0)
@@ -205,6 +255,28 @@ test('task reading narrows owners and rejects unknown IDs or silently enabled fe
   const plan = JSON.parse(capability.stdout)
   assert.deepEqual(plan.capabilities, ['queue', 'scheduler'])
   assert.ok(plan.modules.some(row => row.id === 'GDL-064'))
+})
+
+test('brief mode preserves every selected owner, routes AI, performance and file work and rejects ambiguous options', () => {
+  const planner = resolve(skill, 'assets/project-template/scripts/docs/manage-guideline.mjs')
+  const run = (...args) => spawnSync(process.execPath, [planner, 'plan', ...args], { encoding: 'utf8' })
+  assert.match(run('--help').stdout, /AI-GROUNDING-001/)
+  const task = ['--mode', 'task', '--profiles', 'nuxt-api', '--rules', 'AI-GROUNDING-001,PERF-EVIDENCE-001,API-CONTRACT-001']
+  const full = JSON.parse(run(...task).stdout)
+  const brief = JSON.parse(run(...task, '--brief').stdout)
+  assert.deepEqual(brief.modules, full.modules)
+  assert.ok(full.critical_contracts && !brief.critical_contracts)
+  assert.deepEqual(brief.modules.map(row => row.id), ['GDL-000', 'GDL-060', 'GDL-070', 'GDL-071', 'GDL-080', 'GDL-090', 'GDL-110'])
+  const files = ['--mode', 'task', '--profiles', 'nuxt-web,flutter-native', '--task-profiles', 'flutter-native',
+    '--ui', '--rules', 'FILE-LIFECYCLE-001', '--brief']
+  assert.notEqual(run(...files).status, 0)
+  const native = JSON.parse(run(...files, '--capabilities', 'files').stdout)
+  const ids = native.modules.map(row => row.id)
+  assert.ok(ids.includes('GDL-053') && ids.includes('GDL-067') && !ids.includes('GDL-050'))
+  for (const invalid of [['--capablities', 'files'], ['--profiles', 'nuxt-web'], ['--capabilities'],
+    ['--capabilities', 'queue,,cache'], ['--rules=VERIFY-SCOPE-001'], ['--brief', '--brief'], ['unexpected']]) {
+    assert.notEqual(run(...task, ...invalid).status, 0, invalid.join(' '))
+  }
 })
 
 test('project planning requires explicit independent platforms and never scaffolds another client', () => {
@@ -239,6 +311,51 @@ test('mixed-project native tasks select native rule owners and reject unapproved
   assert.ok(JSON.parse(web.stdout).modules.every(row => row.id !== 'GDL-053'))
   assert.notEqual(run('--profiles', 'nuxt-web', '--task-profiles', 'flutter-native', '--rules', 'UI-COPY-001').status, 0)
   assert.notEqual(run('--profiles', 'nuxt-api', '--rules', 'UI-COPY-001').status, 0)
+})
+
+test('product wording and diagnostic work select their own sources independently of rendered UI', () => {
+  const planner = resolve(skill, 'assets/project-template/scripts/docs/manage-guideline.mjs')
+  const plan = (...args) => {
+    const result = spawnSync(process.execPath, [planner, 'plan', '--mode', 'task', '--brief', ...args], { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout).modules.map(row => row.id)
+  }
+  assert.deepEqual(plan('--profiles', 'nuxt-api', '--rules', 'PRODUCT-COPY-001'),
+    ['GDL-000', 'GDL-021', 'GDL-080', 'GDL-110'])
+  assert.deepEqual(plan('--profiles', 'nuxt-api', '--rules', 'LOG-DIAGNOSTICS-001'),
+    ['GDL-000', 'GDL-070', 'GDL-071', 'GDL-080', 'GDL-110'])
+  const native = plan('--profiles', 'nuxt-web,flutter-native', '--task-profiles', 'flutter-native',
+    '--ui', '--rules', 'PRODUCT-COPY-001,LOG-DIAGNOSTICS-001')
+  assert.ok(['GDL-021', 'GDL-053', 'GDL-071'].every(id => native.includes(id)))
+  assert.ok(!native.includes('GDL-052'))
+  const web = plan('--profiles', 'nuxt-web', '--ui')
+  assert.ok(web.includes('GDL-021') && web.includes('GDL-052') && !web.includes('GDL-071'))
+})
+
+test('every baseline rule has a reachable owner and a complete review covers every registered module', async () => {
+  const root = resolve(skill, 'assets/project-template')
+  const manifest = JSON.parse(await readFile(resolve(root, 'docs/guidelines/guideline-manifest.json'), 'utf8'))
+  const source = await readFile(resolve(root, manifest.modules.find(row => row.id === 'GDL-080').path), 'utf8')
+  const registry = source.split('Reserve these baseline rule IDs')[1].split('`contract:check`')[0]
+  const ids = [...registry.matchAll(/^\| `([A-Z0-9-]+)` \|/gmu)].map(match => match[1])
+  assert.deepEqual([...ids].sort(), Object.keys(manifest.task_reading.rules).sort())
+  const plan = (...args) => {
+    const result = spawnSync(process.execPath, [resolve(root, 'scripts/docs/manage-guideline.mjs'), 'plan',
+      '--profiles', manifest.profiles.optional.join(','), '--capabilities', manifest.capabilities.join(','), ...args],
+    { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout)
+  }
+  const all = plan('--mode', 'project')
+  assert.deepEqual(all.modules.map(row => row.id), manifest.modules.map(row => row.id))
+  assert.deepEqual(all.excluded_conditional_modules, [])
+  const task = plan('--mode', 'task', '--rules', ids.join(','))
+  assert.deepEqual(task.rules, ids.sort())
+  for (const id of ids) {
+    const owners = [manifest.task_reading.rules, ...Object.values(manifest.task_reading.profile_rules)]
+      .flatMap(rules => rules[id] ?? [])
+    assert.ok(owners.length && owners.every(owner => task.modules.some(row => row.id === owner)), id)
+  }
 })
 
 test('published example is an executable valid documentation-only scope plan', async () => {

@@ -58,7 +58,7 @@ reason, and ask about material unknowns instead of checking the box.
 - [ ] Architecture, API, field-level schema, PostgreSQL role/RLS, migration,
   cache, queue, full-context logging, durable `activity_logs` table,
   module/tag registry, activity access/retention, and security contracts exist.
-- [ ] Realtime events contain the current request-driven/live decision; when live transport is active, the protocol, gateway, ticket auth, Redis fanout, reconnect/refetch, capacity, and web/Flutter contracts are approved.
+- [ ] Realtime events contain the current request-driven/live decision; approve authorization, reconnect/refetch, capacity and supported clients for the selected transport. Gateway, tickets and Redis fanout apply to owned WebSocket roles under Section 10.8.
 - [ ] Package manager, runtime, module set, Docker/Compose topology, Make command surface, networks, volumes, and reset boundaries are selected.
 - [ ] The approved-dependency registry is complete; `deps:check` and
   `standards:check` pass with no deprecated, forbidden, duplicate-concern,
@@ -90,7 +90,7 @@ reason, and ask about material unknowns instead of checking the box.
   explicit.
 - [ ] Every user-initiated create/update/delete command defines its confirmation
   trigger, exact action/target/effect copy, cancel behavior, one confirmed
-  request, result feedback, and tests.
+  command, result feedback, and tests.
 - [ ] Every form or overlay with actions references the Section 8.11.2 shared
   footer; no screen-local action order, text/action split, reverse utility, or
   undersized phone control remains. The registered shared footer owns the only
@@ -162,7 +162,8 @@ reason, and ask about material unknowns instead of checking the box.
 
 - [ ] `release:plan` names the exact accepted/deployed base, candidate, target
   environment, complete diff, universal release baseline, affected slices,
-  justified exclusions, and full-regression decision.
+  justified exclusions, and full-regression decision. With no trusted base,
+  apply the full-inventory rule in Section 13.7.2.
 - [ ] `verify:automated` passes from a clean install for that release plan and
   applicable candidate-dependent human review is complete before deployment.
 - [ ] The exact candidate image is deployed, deployed-version and live-target
@@ -263,7 +264,7 @@ Neither value is a passing test result.
    adaptive mutation-confirmation dialog, and the same product slice through
    the documented API; native-only projects start here without a Nuxt scaffold
 11. BullMQ side effects and schedulers only when a slice needs them
-12. realtime gateway/fanout only when a slice needs live behavior
+12. live transport only for an approved workflow, with topology from Section 10.8
 13. integration, end-to-end, accessibility, security, and performance hardening
 14. deployment/distribution, backup/restore, runbooks, and
     release proof

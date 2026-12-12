@@ -3,6 +3,70 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [6.3.0] - 2026-12-13
+
+### Added
+
+- A combined UI, wording and diagnostic review workflow for Codex and Claude
+  Code. Follow each issue through the affected task, channels and recovery.
+- Report per-screen counts for measured and manual-only form example checks.
+  Distinguish an empty UI scope with `not_applicable` and a reason.
+
+### Fixed
+
+- Identify each failing UI case once and name the failed criteria. Keep
+  malformed JSON excerpts and local file paths out of verifier errors.
+- Follow mapped translation files and their shared consumers even when a
+  documentation label would have skipped the screen.
+- Check screenshot bytes for PNG, JPEG or WebP structure. Reject measurement
+  JSON and text presented as screenshot evidence.
+- Share the format guidance across web and native planning. Match success,
+  validation and uncertain-write responses to distinct application events
+  by request ID.
+
+## [6.2.0] - 2026-12-13
+
+### Added
+
+- Route product wording and operational diagnostics independently. Cover
+  user-facing text across channels, including accessible output and missing
+  data. Distinguish system events, application results and durable activity.
+- Compare form examples collected at runtime with the approved field and
+  localization key. Reject repeated, hidden-field and disappearing examples
+  when using the new measurement contract.
+
+### Fixed
+
+- Remove the implied requirement to supply example text for every form field.
+- Keep uncertain writes out of automatic retry guidance. Align API messages
+  and diagnostic examples with the evidence available after a lost response.
+
+## [6.1.0] - 2026-12-13
+
+### Added
+
+- A shorter Doxanh skill for Codex and Claude Code with task selection,
+  evidence-based review, interrupted write recovery and four completion gates.
+- Task rules for source-grounded AI, performance comparisons, API contracts
+  and files. The planner offers `plan --help` and compact `--brief` output.
+- Supplemental tablet and landscape UI cases with touch-target checks.
+
+### Fixed
+
+- Run the verification command through both agent discovery links. Previously
+  a symlinked invocation could exit successfully without validating its input.
+- Reject ambiguous planner options, missing documentation contracts,
+  cross-phase wrappers, duplicate dispatch and replay of reusable child checks.
+  Bind every live check to its deployment and require an explicit phase for
+  release UI completion.
+- Reject browser runs as native UI proof, contradictory field measurements
+  and reviews dated before the captured evidence.
+- Protect project-owned files during legacy migration and reject divergent
+  same-version locks. Share reference validation with snapshot resolution.
+- Keep screen placeholders visible in rendered Markdown. Reconcile project-book
+  navigation and chapter ownership, native data and
+  device documentation, realtime transport scope and multi-step confirmations.
+
 ## [6.0.2] - 2026-09-16
 
 ### Fixed

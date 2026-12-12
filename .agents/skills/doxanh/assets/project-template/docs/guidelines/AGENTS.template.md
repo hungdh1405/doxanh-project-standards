@@ -94,7 +94,9 @@ During implementation:
   every skill is installed or compatible.
 - For UI edits, compare the approved design master and a comparable shipped
   screen; reuse their shell, components and action patterns. Omit descriptions
-  and helper cards that do not help the user decide, act or recover.
+  and helper cards that do not help the user decide, act or recover. Leave
+  optional text and examples out by default. Keep material consequences and
+  accessible field guidance visible.
 
 Chrome/Chromium owns functional browser tests for the selected scope. Other
 supported browsers and mobile profiles default to focused UI/UX compatibility.
@@ -120,7 +122,8 @@ After the final maintained-file edit:
 3. Run `<changed-verification-command>` plus focused live evidence required by
    every selected rule.
 4. Run `<verification-freshness-command>` before claiming evidence is current.
-5. Report what passed, what was not tested, and every external/manual boundary.
+5. Apply GDL-110 Section 17.3 to the final source or build. Report Tests,
+   Runtime, Visual and Confidence separately, including unverified boundaries.
    Never claim `100%`, release-ready, or production-safe from partial, stale,
    mocked, screenshot-only, or lower-level evidence.
 6. For a completion, readiness, all-cases, or `100%` question, apply
@@ -179,6 +182,13 @@ are excluded.
   `UI-COPY-001`, `UI-CONTROL-001`, and `UI-DENSITY-001`; update screen/flow
   contracts, verify responsive/theme states, exercise the rendered workflow as
   the real actor, and verify durable/downstream outcomes.
+- Use `PRODUCT-COPY-001` for wording in every affected channel and locale,
+  including generated output. Verify actual messages and missing-data states.
+- Use `LOG-DIAGNOSTICS-001` for application and platform events. Verify
+  useful redacted output, correlation, effect and safe recovery. Keep
+  diagnostics separate from user copy and durable activity. For a combined
+  review follow Section 17, tracing a failure from the visible message to
+  the available evidence and reporting exact changes by impact.
 - Canonical product vocabulary: enforce `UI-COPY-001` against the glossary and
   closed i18n registries for every actor, scope, entity, state, and action
   label; reject competing synonyms and raw or humanized technical keys.
@@ -205,6 +215,8 @@ are excluded.
   field-name list is not sufficient evidence.
 - Mutation: verify confirmation, one authorized write, stale/conflict recovery,
   winning-only effects, and trusted durable activity context.
+- For source-grounded AI features select `AI-GROUNDING-001`. For performance
+  or capacity claims select `PERF-EVIDENCE-001`.
 - Conditional capability: read and verify the owning capability module and its
   failure/recovery contract.
 - Security-sensitive work: never expose secrets or sensitive values; run the

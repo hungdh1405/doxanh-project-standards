@@ -383,7 +383,9 @@ license, security path, maintenance evidence, graph tests, and removal trigger.
 
 ### 3.7 Realtime library baseline and dependency acceptance gate
 
-When realtime is active, use:
+For the WebSocket transport in Section 10.8, use the following libraries
+only for the roles this project owns. A one-way browser SSE feed uses its
+approved HTTP contract and needs none of these WebSocket dependencies.
 
 - `ws` on the separately deployed Node.js realtime gateway
 - the browser's native `WebSocket`, normally wrapped by VueUse
@@ -466,7 +468,7 @@ not change the component system of an active Nuxt web profile.
 `docs/engineering-standards.md` must maintain an approved-dependency registry:
 
 | Package/module | Ecosystem | Concern and requirement ID | Required/conditional | Declaration kind | Runtime/build/dev | Owner | Exact constraint/resolved version | License/source/security path | Maintenance/deprecation evidence | Compatibility and size impact | Verification | Removal trigger/replacement |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Dependency rules:
 

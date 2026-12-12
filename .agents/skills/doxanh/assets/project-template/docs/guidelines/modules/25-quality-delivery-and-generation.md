@@ -121,7 +121,7 @@ Inactive services, transports, and clients do not create test obligations.
   after formatter failure, scope/system presentation precedence, and localized
   invalid output
 - create/update/delete confirmation-dialog tests covering validation order,
-  exact target/scope copy, cancel/dismiss with no request, one confirmed request,
+  exact target/scope copy, cancel/dismiss with no write, one confirmed command,
   focus return, bulk scope, duplicate prevention, and loading handoff
 - `UI-ACTION-001` actionable-feedback component and rendered tests covering
   icon/content/action anatomy, separate action-only placement, longest supported
@@ -141,7 +141,8 @@ Inactive services, transports, and clients do not create test obligations.
 - `@axe-core/playwright` automation plus manual accessibility and
   real-device/native-platform behavior
 - security
-- performance and load
+- performance and load under `PERF-EVIDENCE-001` when evaluating performance
+- source-grounded model behavior under `AI-GROUNDING-001` when applicable
 - backup, restore, migration failure, retry, cache loss, conditional
   reconnect/refetch/gateway drain, and outage recovery
 
@@ -167,7 +168,9 @@ actual rendered actions and resulting durable effects included in the claim.
   duplicate-suppression boundary
 - request, job, scheduler, realtime connection/message/event, integration,
   migration, script, and native correlation
-- event catalog with level, required fields, sampling, and owner
+- application and system event sources under `LOG-DIAGNOSTICS-001`, with
+  ownership, operating impact, level, required fields, sampling, correlation
+  limits and the next safe diagnostic check for actionable failures
 - redaction, consent, privacy, access, and retention
 - liveness, readiness, metrics, traces, dashboards, and service-level objectives
 - alert thresholds, severity, owner, and runbook link
@@ -476,12 +479,17 @@ Rules:
 - A removed chapter is superseded, deprecated, archived, or removed through the
   preservation protocol; generation never deletes it automatically.
 - All commands must run without production credentials or network-only evidence.
-- The project-level `verify` command and CI run every applicable documentation
-  check.
-- `docs:data:check` must reconcile the canonical schema artifact with the book:
-  every maintained application table and physical column must map to exactly
-  one documented DATA contract, and every documented current table/column must
-  exist in the named schema source. It must reject a table represented only by
+- CI and the project runner execute the documentation checks selected under
+  Section 13.7.2. Initial generation and a complete book audit cover every
+  applicable check. The final `verify` aggregates current evidence without
+  rerunning commands. Register the actual children of any `docs:check` wrapper.
+- `docs:data:check` reconciles each owned store against its declared schema
+  artifact under Section 4.9. For a native database use the actual platform
+  schema and migrations. Check the chapter 37 references to chapter 32.
+  For each store, every maintained application table and physical column
+  must map to exactly one documented DATA contract, and every documented
+  current table or column must exist in the named schema source. Reject a
+  table represented only by
   a catalog row, summary paragraph, ERD node, migration name, or field-name
   list. Parser limitations and provider-owned objects must be explicit and
   covered by deterministic fixtures or a reviewed exception; silently skipping
@@ -498,7 +506,7 @@ Rules:
   activity-table coverage, or `Verified` database claims without evidence.
   When UI is active it also fails on missing registry screen
   files, reused screen/flow IDs, contradictory route ownership, missing required
-  screen sections, approved placeholder text, or `Verified` screen contracts
+  screen sections, unresolved placeholders in approved copy, or `Verified` screen contracts
   without named evidence.
 
 ### 4.16 Conditional chapters and status honesty
@@ -543,9 +551,10 @@ When asked to create a new project book, AI must:
    every required or fixed-path conditional chapter skeleton; create collection
    children only for identified subjects under Section 4.1
 8. generate chapters in the gate order from Section 4.12
-9. use `[OPEN: question — owner — target]` instead of inventing product truth
+9. use `[OPEN: question — impact — owner — target]` instead of inventing product truth
 10. use `N/A` only with reason, activation trigger, owner, and next review point
-11. use real product terms and examples; never ship template filler
+11. use approved product wording under Section 4.7. Keep illustrative data
+    in documentation and test fixtures, separate from shipped copy
 12. maintain stable IDs, metadata, navigation, and relative links
 13. run the Gate 6 book audit through the stable commands
 14. report clarification, preservation, generation, and verification results

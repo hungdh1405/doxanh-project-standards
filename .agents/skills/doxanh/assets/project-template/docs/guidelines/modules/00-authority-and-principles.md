@@ -1,15 +1,15 @@
 # New Project Guideline
 
-> Chapter: Governance standard (outside generated project-book sequence)
-> Lifecycle: Approved
-> Implementation: N/A — reusable project standard
-> Owner: Project owner
-> Reviewers: Product, design, engineering, security, QA, and operations leads
-> Profiles: Shared, Nuxt web, Nuxt API, Flutter native
-> Last reviewed: 2026-09-08
-> Canonical for: Generating, reviewing, implementing, verifying, and operating a project book for the selected web, API, and native surfaces
-> Depends on: None
-> Produces: `docs/book-manifest.yaml`, `docs/book-manifest.schema.json`, the project-specific chapter family, and the documentation command contract in Section 4
+> Chapter: Governance standard (outside generated project-book sequence)\
+> Lifecycle: Approved\
+> Implementation: N/A — reusable project standard\
+> Owner: Project owner\
+> Reviewers: Product, design, engineering, security, QA, and operations leads\
+> Profiles: Shared, Nuxt web, Nuxt API, Flutter native\
+> Last reviewed: 2026-12-13\
+> Canonical for: Generating, reviewing, implementing, verifying, and operating a project book for the selected web, API, and native surfaces\
+> Depends on: None\
+> Produces: `docs/book-manifest.yaml`, `docs/book-manifest.schema.json`, the project-specific chapter family, and the documentation command contract in Section 4\
 > Evidence: Source and document-family audit performed 2026-07-30; each generated project book requires its own implementation evidence
 
 > Opinionated standard with independently selected Nuxt web, Nuxt/Nitro API,
@@ -38,7 +38,7 @@ is active only for its approved meaning and responsibility. Ask when profiles,
 API availability, or ownership cannot be determined from project truth.
 
 Shared product, API, data, security, observability, documentation, and delivery
-rules apply to both profiles. Keep platform-specific libraries and UI systems
+rules apply to all selected profiles. Keep platform-specific libraries and UI systems
 inside their own profile.
 
 | Scope | Sections |
@@ -105,9 +105,10 @@ lesson.
   payment rule applies only when payments exist; a device-session rule applies
   only when the product limits devices; a public-entry rule applies only when a
   public or shareable entry exists.
-- Examples illustrate structure and are never approved project truth. A
-  generator must replace every example and placeholder with the project's exact
-  vocabulary, or invoke Section 4.18 when the decision is material and unknown.
+- Examples illustrate structure and never establish project truth. Remove
+  optional examples, annotations and filler. For required content, use the
+  project's exact approved vocabulary or invoke Section 4.18 when a material
+  decision is unknown. A sample text slot is no reason to add a UI element.
 - A reference project is evidence of a problem or pattern, not a schema, role
   model, route map, price model, or visual design to copy.
 - Project-specific documents may be stricter than this standard when the
@@ -188,8 +189,9 @@ activity proof exist.
   checks must be enforced on the server.
 - Client validation and hidden controls improve UX but are not security
   boundaries.
-- PostgreSQL is the durable source of truth. Redis, Pinia, and browser/mobile
-  storage are not.
+- For owned API data, PostgreSQL is the durable source of truth. Clients
+  follow the documented authority for each value, including external APIs
+  and explicitly approved offline data. A cache cannot authorize a write.
 
 ### 2.5 Safe and observable by default
 

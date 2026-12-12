@@ -11,7 +11,7 @@ Define reusable offering/catalog rows with:
 Define assignee-specific access rows with:
 
 | Assignment ID | Assignee type/ID | Offering version | Start/end | Status | Approved overrides | Usage/seat/device basis | Renewal/replacement | Suspension/revocation | Audit/tests |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Rules:
 

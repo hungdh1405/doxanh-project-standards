@@ -48,9 +48,9 @@ The baseline service graph is:
 | `postgres` | Required when this project owns PostgreSQL persistence | Project database with healthcheck and project-scoped named volume. |
 | `redis-cache` | Required when caching is active | Disposable cache role with its documented eviction policy. |
 | `redis-queue` | Required when BullMQ is active | Separate persistent/no-eviction queue role. |
-| `redis-realtime` | Required when realtime is active | Separate ephemeral Pub/Sub fanout role; never treated as durable event history. |
+| `redis-realtime` | Required for owned WebSocket fanout | Separate ephemeral Pub/Sub fanout role; never treated as durable event history. |
 | `worker` | Required when BullMQ jobs are active | Dedicated process built from the same reviewed source/lockfile. |
-| `realtime` | Required when realtime is active | Dedicated `ws` gateway process with health, limits, and graceful drain; may use a named Compose profile until activated. |
+| `realtime` | Required for an owned WebSocket gateway | Dedicated `ws` gateway process with health, limits, and graceful drain; may use a named Compose profile until activated. |
 | `migrate` | Required when this project owns database migrations | Applies committed Drizzle migrations deliberately; it is not an always-running service or per-replica startup hook. |
 | `scheduler-sync` | Required when schedulers are active | One-shot idempotent synchronization task, normally activated explicitly. |
 | Mail/object-storage/provider emulators | Conditional profile | Add only when a real local workflow needs them; use deterministic configuration. |
@@ -194,7 +194,7 @@ new infrastructure. Native build/device commands use the supported host tools.
 | `make logs [SERVICE=name]` | Follow all or one allowlisted service's logs. |
 | `make shell [SERVICE=web]` | Open a non-root shell in an allowlisted running application container. |
 | `make db-shell` | Open the project PostgreSQL client without exposing credentials in process output. |
-| `make redis-shell ROLE=cache|queue|realtime` | Open the selected active project Redis client without logging secrets. |
+| `make redis-shell ROLE=<role>` | Open an active `cache`, `queue`, or `realtime` Redis client without logging secrets. |
 | `make migrate` / `make db-check` | Apply committed migrations deliberately through the approved runner / verify applied history, schema drift, required objects/policies, and runtime-role access without mutating application data. |
 | `make db-backup [BACKUP_FILE=path]` | Create an operator-invoked logical PostgreSQL backup at a new explicit/default path, validate that the archive is readable, create a SHA-256 sidecar, use restrictive permissions, and refuse overwrite. This target does not schedule backups. |
 | `make db-restore BACKUP_FILE=path CONFIRM=restore-db` | **[destructive]** Verify the file/checksum/archive before fencing writers, replace only the configured project database after exact confirmation, run committed migrations and integrity/health checks, and leave writers stopped on failure. Production/provider restore requires its separately approved runbook. |
@@ -299,7 +299,9 @@ only the checks selected by that plan:
 
 ### 14.3 Deployment topology
 
-Run separately scalable processes:
+Deploy only the selected, owned processes. A one-way browser SSE endpoint
+uses the HTTP service under Section 10.8. For WebSocket deployments, keep
+the gateway and its Redis role separate. Scale applicable processes independently.
 
 - Nuxt/Nitro web
 - realtime WebSocket gateway when active
@@ -383,6 +385,35 @@ When Flutter is in scope:
   the runbook.
 
 ### 14.6 Performance
+
+Apply `PERF-EVIDENCE-001` when diagnosing latency, tuning code or comparing
+capacity. A performance claim needs comparable observations.
+
+1. Define the target operation and budget, build, environment, dataset,
+   traffic mix, ramp, warm-up, steady interval and stop conditions. Use
+   authorized fixtures and a bounded load. Record actual resource limits,
+   replicas, workers, pools and dependency settings for each run.
+2. Measure the baseline first. For signed-in concurrency, count distinct
+   authenticated actors active together over the target interval. Report
+   attempted, achieved and sustained load separately. Virtual users, login
+   attempts and a momentary peak cannot prove sustained capacity.
+3. Compare the same workload and measurement window while varying the stated
+   factor. Report overall and per-operation sample counts, errors, throughput
+   and p95 latency. Separate sign-in from steady work. Compute aggregate p95
+   from pooled observations or compatible histograms, never averaged percentiles.
+   Identify sparse routes, timeouts, throttling and rejected business results.
+4. Trace the slow operations. Separate waiting for a connection or lock from
+   query time, application work and downstream I/O. Correlate with resource
+   usage on the same timeline. Fewer calls alone cannot establish lower latency.
+5. Verify correctness and affected regressions alongside gains. If load or
+   conditions differ, label the comparison inconclusive. Repeat only to
+   resolve a specific uncertainty. Undo only the experiment's own regressions.
+   For small or inconsistent gains, keep a change only if it also simplifies
+   the implementation. Report the tradeoff and remaining bottleneck.
+
+A faster aggregate can hide a slower write. For example, if reads dominate
+the run, compare that write's own p95, error count and saved outcome before
+recommending the change. Keep raw records redacted and outside tracked source.
 
 - Set measurable budgets for JS, CSS, images, fonts, API latency, query latency,
   queue age, conditional realtime connections/messages/fanout/reconnect, and Web

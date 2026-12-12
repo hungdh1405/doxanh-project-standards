@@ -453,7 +453,7 @@ test('requires responsive action placement without changing safe source order', 
   assert.match(layoutContract, /Do not split\s+a form solely to make it look shorter/iu)
 })
 
-test('planner rejects weakened sidebar, secondary-information and operational contracts before selection', async () => {
+test('planner rejects weakened documentation and UI contracts before selection', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'doxanh-metadata-policy-'))
   try {
     await cp(templateRoot, root, { recursive: true })
@@ -462,7 +462,7 @@ test('planner rejects weakened sidebar, secondary-information and operational co
     const plan = () => spawnSync(process.execPath, [resolve(root, 'scripts/docs/manage-guideline.mjs'),
       'plan', '--mode', 'task', '--profiles', 'nuxt-web', '--ui'], { encoding: 'utf8' })
     assert.equal(plan().status, 0)
-    for (const key of ['ui_action_footer', 'ui_sidebar', 'ui_secondary_information', 'ui_operational_composition']) {
+    for (const key of ['project_book_documentation', 'database_documentation', 'ui_copy', 'ui_action_footer', 'ui_sidebar', 'ui_secondary_information', 'ui_operational_composition']) {
       for (const field of [null, ...Object.keys(original.critical_contracts[key])]) {
         const candidate = structuredClone(original)
         if (field === null) delete candidate.critical_contracts[key]
@@ -514,10 +514,53 @@ test('requires canonical product vocabulary across rendered surfaces', async () 
     implementation_details_forbidden: true,
     policy_narration_forbidden_by_default: true,
     complete_rendered_copy_review: true,
+    examples_omitted_by_default: true,
+    fixture_content_forbidden: true,
     canonical_actor_scope_vocabulary: true,
     raw_or_humanized_technical_keys_forbidden: true,
     competing_synonyms_rejected: true,
   })
+})
+
+test('published HTTP logs preserve outcome, diagnosis and the uncertain-write boundary', async () => {
+  async function examples(name) {
+    const source = await readFile(resolve(templateRoot, 'docs/guidelines/modules', name), 'utf8')
+    return [...source.matchAll(/```json\n([\s\S]*?)\n```/gu)].map(match => JSON.parse(match[1]))
+  }
+  const api = await examples('60-api-contract.md')
+  const logs = await examples('71-logging-observability-audit.md')
+  const committed = logs.find(row => row.effect === 'committed')
+  const unknown = logs.find(row => row.effect === 'unknown')
+  const rejected = logs.find(row => row.effect === 'not_applied')
+  assert.equal(new Set(api.map(row => row.request_id)).size, api.length)
+  assert.equal(new Set(logs.map(row => row.request_id)).size, logs.length)
+  for (const [row, level, status] of [[committed, 'info', 200], [rejected, 'warn', 200], [unknown, 'error', 500]]) {
+    for (const key of ['event', 'message', 'action', 'request_id', 'actor_id', 'actor_type', 'version', 'service']) {
+      assert.ok(row[key]?.trim(), key)
+    }
+    const reply = api.find(item => item.request_id === row.request_id)
+    assert.ok(reply, 'trace each example to its own API response')
+    assert.equal(reply.code, row.result.code)
+    assert.equal(reply.success, row.result.success)
+    assert.equal(row.http.status_code, status)
+    assert.equal(row.level, level)
+  }
+  assert.equal(committed.result.success, true)
+  assert.equal(api.find(row => row.request_id === committed.request_id).data.id, committed.target.id)
+  assert.equal(rejected.result.success, false)
+  assert.equal(rejected.stage, 'validation')
+  assert.ok(rejected.result.reason)
+  assert.equal(rejected.error, undefined)
+  assert.equal(rejected.target.id, undefined)
+  assert.equal(unknown.result.success, false)
+  assert.ok(unknown.result.reason && unknown.stage && unknown.error.component && unknown.error.fingerprint)
+  assert.equal(unknown.stage, unknown.error.operation)
+  assert.equal(unknown.result.retryable, false)
+  assert.equal(unknown.error.retryable, false)
+  const reply = api.find(row => row.request_id === unknown.request_id)
+  assert.equal(reply.data, null)
+  assert.ok(!reply.message.includes(unknown.error.technical_code))
+  assert.ok(!reply.message.includes(unknown.error.component))
 })
 
 test('requires evidence-scoped binary completion claims', async () => {
@@ -655,6 +698,79 @@ test('refuses a conflicting install before writing managed content', async () =>
   finally {
     await rm(roots.repositoryRoot, { recursive: true, force: true })
   }
+})
+
+test('migration refuses project-owned files even with matching hashes in legacy locks', async () => {
+  for (const [version, field, path] of [[1, 'repository_skill_files', 'AGENTS.md'],
+    [2, 'project_files', 'docs/product.md'], [2, 'project_files', './CLAUDE.md']]) {
+    const roots = await fixture(true)
+    try {
+      await writeLegacyInstallation(roots, version)
+      const target = resolve(version === 1 ? roots.repositoryRoot : roots.projectRoot, path)
+      const contents = 'Owned by this project.\n'
+      await writeFile(target, contents)
+      const lockPath = resolve(roots.projectRoot, '.doxanh-project-standards.json')
+      const lock = JSON.parse(await readFile(lockPath, 'utf8'))
+      lock[field].push({ path, sha256: sha256(contents) })
+      const original = JSON.stringify(lock)
+      await writeFile(lockPath, original)
+      for (const command of ['preflight', 'update']) {
+        const result = run(command, roots.projectRoot, roots.repositoryRoot)
+        assert.notEqual(result.status, 0)
+        assert.match(result.stderr, /unowned path/)
+        assert.equal(await readFile(target, 'utf8'), contents)
+        assert.equal(await readFile(lockPath, 'utf8'), original)
+        await lstat(resolve(roots.projectRoot, 'docs/guidelines/README.md'))
+      }
+    }
+    finally { await rm(roots.repositoryRoot, { recursive: true, force: true }) }
+  }
+})
+
+test('update preserves a divergent same-version lock and rejects a changed repository root', async () => {
+  const roots = await fixture(true)
+  try {
+    assert.equal(run('install', roots.projectRoot, roots.repositoryRoot).status, 0)
+    const path = resolve(roots.projectRoot, '.doxanh-project-standards.json')
+    const lock = JSON.parse(await readFile(path, 'utf8'))
+    assert.match(run('update', roots.projectRoot, roots.projectRoot).stderr, /root differs/)
+    for (const change of [
+      { guideline_package_sha256: 'a'.repeat(64) },
+      { skill: { ...lock.skill, contract_sha256: 'b'.repeat(64) } },
+      { skill: { ...lock.skill, name: 'project-guideline-workflow', repository_path: '.agents/skills/project-guideline-workflow' } },
+    ]) {
+      const before = JSON.stringify({ ...lock, ...change })
+      await writeFile(path, before)
+      for (const command of ['check', 'preflight', 'update']) {
+        const result = run(command, roots.projectRoot, roots.repositoryRoot)
+        assert.notEqual(result.status, 0)
+        assert.match(result.stderr, /same version/)
+        assert.equal(await readFile(path, 'utf8'), before)
+      }
+    }
+  }
+  finally { await rm(roots.repositoryRoot, { recursive: true, force: true }) }
+})
+
+test('resolver and installer both reject mixed or malformed reference locks', async () => {
+  const roots = await fixture()
+  try {
+    const home = resolve(roots.repositoryRoot, 'skills')
+    assert.equal(run('install', roots.projectRoot, roots.repositoryRoot).status, 0)
+    assert.equal(runSkill('sync', home).status, 0)
+    const path = resolve(roots.projectRoot, '.doxanh-project-standards.json')
+    const lock = JSON.parse(await readFile(path, 'utf8'))
+    assert.equal(runSkill('resolve', home, '--target', roots.projectRoot).status, 0)
+    for (const change of [{ consumer_mode: 'copied' }, { project_files: [] }, { repository_skill_files: [] },
+      { repository_root: '/../' }, { repository_root: 'nested/..' }]) {
+      await writeFile(path, JSON.stringify({ ...lock, ...change }))
+      assert.notEqual(run('check', roots.projectRoot, roots.repositoryRoot).status, 0)
+      const result = runSkill('resolve', home, '--target', roots.projectRoot)
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /valid reference-only project lock/)
+    }
+  }
+  finally { await rm(roots.repositoryRoot, { recursive: true, force: true }) }
 })
 
 test('refuses migration after local managed-file drift', async () => {

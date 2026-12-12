@@ -106,6 +106,18 @@ for (const markdownPath of localMarkdownFiles) {
     if (marker && fence && marker[0] === fence[0] && marker.length >= fence.length) { fence = null; return false }
     return !fence
   }).join('\n')
+  // Extra cells in a Markdown table silently disappear when rendered.
+  let columns
+  for (const line of prose.split('\n')) {
+    if (!line.startsWith('|') || !line.trimEnd().endsWith('|')) {
+      columns = undefined
+      continue
+    }
+    const count = line.split(/(?<!\\)\|/u).length - 2
+    columns ??= count
+    if (count !== columns) errors.push(`${markdownPath} table expected ${columns} cells, found ${count}: ${line.slice(0, 70)}`)
+  }
+  if (fence) errors.push(`${markdownPath} has an unclosed code fence`)
   for (const match of prose.matchAll(/\]\(([^\s)]+)\)/gu)) {
     const path = match[1].split('#')[0]
     if (!path || /^(?:[a-z][a-z\d+.-]*:|\/)/iu.test(path)) continue

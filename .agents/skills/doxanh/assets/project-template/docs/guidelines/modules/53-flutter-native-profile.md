@@ -93,7 +93,7 @@ contract activate the capability:
 | Android-specific WebView APIs | `webview_flutter_android` | Do not declare it merely to support Android: it is an endorsed implementation of `webview_flutter` and is included transitively. Add it directly only when application source imports its Android-specific API. |
 | Platform sharing | `share_plus` | Conditional. Define what may be shared, redaction rules, file lifecycle, cancellation, and unavailable-target behavior. |
 | Image acquisition | `image_picker` | Conditional. Define camera/gallery scope, consent, file size/type checks, EXIF/privacy handling, upload recovery, and Android `retrieveLostData()` startup recovery. Do not add a platform implementation directly unless its API is imported. |
-| Realtime WebSocket | `web_socket` | Conditional when `docs/realtime-protocol.md` is active. Use the shared protocol fixtures and keep background notification on FCM/APNs rather than assuming a persistent socket. |
+| Realtime WebSocket | `web_socket` | Only when this client uses the approved WebSocket protocol. Use the shared protocol fixtures and keep background notification on FCM/APNs rather than assuming a persistent socket. |
 
 `flutter_localizations` and `integration_test` are Flutter SDK dependencies and
 must be declared when the native profile is active. Set `flutter.generate:
@@ -343,8 +343,10 @@ failure content state; it is not replaced by the global counter.
   and widget validation; it must not require Nuxt routes, shadcn-vue components,
   CSS widths or browser automation. Shared product/copy/accessibility meanings
   remain consistent across active clients.
-- Keep product copy real, concise, localized, and action-oriented. The same
-  dummy-content and explanation-card prohibitions apply.
+- Apply Section 4.7 to native text and input guidance,
+  including sheets, permission prompts owned by the app, notifications and
+  semantic announcements. Omit routine hint text and examples. Keep a
+  needed format cue readable with the keyboard open and an error visible.
 - Keep ARB keys semantic and stable. Require resource metadata for translator
   context, type and document every placeholder, use ICU plural/select messages
   instead of concatenating grammar, and make untranslated-message output a CI
@@ -529,8 +531,9 @@ app flows or release artifacts for every widget edit.
 - [ ] Every user-initiated create/update/delete, state transition, archive,
   restore, and bulk mutation awaits the shared adaptive `AlertDialog` before
   the Riverpod notifier executes it.
-- [ ] Invalid input opens no dialog; cancel/back/dismiss sends no request;
-  confirm sends exactly one request; action/target/effect/bulk scope, semantic
+- [ ] Invalid input opens no dialog; cancel/back/dismiss sends no mutation
+  request. Confirm executes one command. Request counts under Section 13.3,
+  action/target/effect/bulk scope, semantic
   label, focus return, large text, and compact-phone overflow are tested.
 - [ ] The Riverpod lease registry and root `AppLoadingOverlay` keep the viewport
   blocked while the derived count is greater than zero and apply the central
