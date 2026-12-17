@@ -327,10 +327,8 @@ failure content state; it is not replaced by the global counter.
 
 ### 9.6 Native UI, copy, accessibility, and motion
 
-- Read the approved native decisions in `design-system/MASTER.md`, the owning
-  screen contract, and one comparable shipped screen before changing UI.
-  Preserve their theme, density, navigation, components and action placement;
-  inspect the affected rendered states to prove consistency.
+- Use Section 17's layout procedure with the approved native design and
+  platform patterns. Compare widget composition in the actual host constraints.
 - Use default Material 3 widgets and platform conventions before custom
   controls.
 - Use the approved project theme seed/primary and semantic tokens, with green
@@ -521,7 +519,9 @@ app flows or release artifacts for every widget edit.
   root `Scaffold`, navigation, or blocking overlay.
 - [ ] Compact and large phones are intentional in portrait and landscape.
 - [ ] Supported tablets, foldables, split-screen, and wide windows are intentional.
-- [ ] Increased text scale, keyboard opening, safe areas, and display cutouts do not cause overflow.
+- [ ] With large text, safe areas and the keyboard open, focus the last
+  invalid field in the smallest supported window. Its value, error and
+  recovery action are reachable without dismissing input or losing the draft.
 - [ ] Long content scrolls correctly; substantial lists/grids are lazy.
 - [ ] Wide screens use constrained or multi-pane composition instead of stretched phone UI.
 

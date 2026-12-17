@@ -3,6 +3,76 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [6.8.0] - 2026-12-17
+
+### Changed
+
+- Routed both agents through the owning project lock and narrowed bounded
+  task reading. Kept complete project reviews and explicit modules available.
+- Classified verification by impact. Adapters can register independent
+  check inputs to reject unrelated commands and reuse unchanged results
+  when another file changes. Final reports still bind the complete tree.
+- Added optional focused visual evidence for isolated cosmetic changes.
+  Validate the full screen catalog first. Preserve normal coverage for
+  shared changes, reviews and releases. Bind UI commands to their screen
+  contracts and environment. Existing export versions remain valid.
+
+## [6.7.0] - 2026-12-17
+
+### Changed
+
+- Shared the layout brainstorming and visual review procedure across web
+  and Flutter. Screen contracts now identify references, narrow parent
+  layouts, keyboard recovery and the before/after comparison.
+- Enforced the existing web width checklist across the case set. The
+  minimum now includes two tablet samples. Native windows retain their
+  own coverage. Verified target size at every width, including desktop.
+  A size exception cannot excuse an inaccessible zero-sized target.
+- Kept UI schema 1 and verification schema 3. Existing adapters that omit
+  required widths or desktop measurements need updating.
+
+## [6.6.0] - 2026-12-17
+
+### Changed
+
+- Consolidated task instructions in the locked skill and guideline owners.
+  Task planning can print focused source sections with `--read`. Project
+  reviews continue to use the full selected modules.
+- Distinguished review, delegated choices, new capabilities and approved
+  implementation details. Added review-only, installed and continuing
+  conversation trials with strict saved-state checks.
+- Protected project updates and skill discovery from unintended downgrades.
+  Explicit rollback requires the exact target release. The pinned setup
+  example stops when an existing installation fails verification.
+- Combined version-by-version setup notes into one project adoption guide.
+- Rejected out-of-order test dispatch across individual commands and wrappers.
+
+## [6.5.0] - 2026-12-17
+
+### Added
+
+- A debugging and review procedure for testing one explanation at a time,
+  checking proposed fixes against approved behavior and proving the
+  regression alongside a working case.
+- Seven opt-in Codex and Claude Code scenarios with separate guidance and
+  control prompts, saved file checks and manual review criteria. The package
+  tests exercise the fixture tool offline.
+
+### Changed
+
+- Focus approval requests on the outstanding decision. Include GitHub
+  research or its limits in new solution proposals. Proceed independently
+  with approved work and reject optimizations that break required behavior.
+
+## [6.4.0] - 2026-12-17
+
+### Added
+
+- `AGENT-DECISION-001` asks Codex and Claude Code to compare GitHub open-source
+  options with existing tools and custom work, recommend an approach and wait
+  for user approval of new high-level decisions. Routine implementation within
+  the approved scope proceeds independently.
+
 ## [6.3.0] - 2026-12-13
 
 ### Added

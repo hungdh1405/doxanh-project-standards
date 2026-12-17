@@ -246,6 +246,10 @@ test('task reading narrows owners and rejects unknown IDs or silently enabled fe
   const full = JSON.parse(run('--mode', 'project', '--profiles', 'nuxt-web,nuxt-api').stdout)
   const focused = JSON.parse(run('--mode', 'task', '--rules', 'VERIFY-SCOPE-001').stdout)
   assert.deepEqual(focused.modules.map(row => row.id), ['GDL-000', 'GDL-080', 'GDL-110'])
+  const decision = run('--mode', 'task', '--rules', 'AGENT-DECISION-001', '--brief')
+  assert.equal(decision.status, 0, decision.stderr)
+  assert.deepEqual(JSON.parse(decision.stdout).modules.map(row => row.id),
+    ['GDL-000', 'GDL-010', 'GDL-080', 'GDL-110'])
   assert.ok(focused.modules.length < full.modules.length / 2)
   assert.notEqual(run('--mode', 'task').status, 0)
   assert.notEqual(run('--mode', 'task', '--rules', 'TYPO-001').status, 0)
@@ -444,4 +448,170 @@ test('missing browser metadata and old exports require migration instead of sile
   const invalid = browserFixture()
   invalid.browser_policy.functional_project = 'safari'
   assert.throws(() => planVerification(invalid), /Chrome\/Chromium/)
+})
+
+test('dispatch respects pending prerequisites across commands and inside nested wrappers', () => {
+  const input = fixture(true)
+  input.checks.find(row => row.id === 'api').depends_on = ['unit']
+  input.requested_checks = ['api', 'book', 'unit']
+  assert.throws(() => planVerification(input), /unit.*before.*api/)
+  input.requested_checks = ['unit', 'api', 'book']
+  const plan = planVerification(input)
+  input.evidence = evidenceFor(plan, input.bindings).filter(row => row.check === 'unit')
+  input.requested_checks = ['api', 'book']
+  assert.doesNotThrow(() => planVerification(input))
+
+  input.evidence = []
+  input.checks.push(check('inner', 'runtime', { expands_to: ['api'] }),
+    check('outer', 'runtime', { expands_to: ['inner', 'unit'] }))
+  input.impacts[1].checks.push('inner', 'outer')
+  input.requested_checks = ['outer', 'book']
+  assert.throws(() => planVerification(input), /unit.*before.*api/)
+  input.checks.at(-1).expands_to.reverse()
+  assert.doesNotThrow(() => planVerification(input))
+})
+
+test('bounded reading prints canonical sections, keeping proof and explicitly selected owners intact', async () => {
+  const root = resolve(skill, 'assets/project-template')
+  const planner = resolve(root, 'scripts/docs/manage-guideline.mjs')
+  const run = (...args) => spawnSync(process.execPath, [planner, 'plan', '--read', ...args], { encoding: 'utf8' })
+  const readTask = (...args) => {
+    const result = run('--mode', 'task', ...args)
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout
+  }
+  const source = name => readFile(resolve(root, 'docs/guidelines/modules', name), 'utf8')
+  const stack = await source('10-approved-stack.md')
+  const verification = await source('80-testing-and-verification.md')
+  const scope = verification.slice(verification.indexOf('#### 13.7.2 '), verification.indexOf('##### Executable selection guard'))
+  const claims = verification.slice(verification.indexOf('#### 13.7.3 '), verification.indexOf('### 13.8 '))
+  const adapter = verification.slice(verification.indexOf('##### Executable selection guard'), verification.indexOf('#### 13.7.3 '))
+  const decision = readTask('--rules', 'AGENT-DECISION-001')
+  assert.ok(decision.includes(stack.slice(stack.indexOf('### 3.8 '))))
+  assert.ok(decision.includes(scope))
+  assert.doesNotMatch(decision, /### 13\.3 |### 13\.6 |### 3\.2 /)
+  assert.ok(readTask('--rules', 'AGENT-DECISION-001', '--modules', 'GDL-010').includes(stack))
+  for (const args of [['--modules', 'GDL-080'], ['--modules', 'GDL-065', '--capabilities', 'scheduler']]) {
+    assert.ok(readTask(...args).includes(verification))
+  }
+  assert.ok(readTask('--rules', 'VERIFY-SCOPE-001').includes(adapter))
+  for (const rule of ['API-CONTRACT-001', 'AI-GROUNDING-001', 'LOG-DIAGNOSTICS-001']) {
+    const body = readTask('--rules', rule)
+    assert.ok(body.includes(scope) && body.includes(claims))
+    assert.ok(!body.includes(adapter))
+    assert.ok(body.includes(verification.slice(verification.indexOf('### 13.2 '), verification.indexOf('### 13.6 '))))
+    assert.equal(body.includes('#### 13.1.1 '), rule === 'AI-GROUNDING-001')
+    assert.doesNotMatch(body, /#### 13\.1\.2 |### 13\.6 |### 13\.8 /)
+  }
+  const nativeLogs = readTask('--profiles', 'nuxt-api,flutter-native', '--task-profiles', 'flutter-native', '--rules', 'LOG-DIAGNOSTICS-001')
+  assert.ok(nativeLogs.includes('### 9.8 ') && nativeLogs.includes(scope))
+  assert.doesNotMatch(nativeLogs, /### 13\.[2345] /)
+  const api = readTask('--profiles', 'nuxt-api', '--rules', 'API-CONTRACT-001')
+  assert.ok(api.includes('#### Direct API automation rules') && api.includes('### 13.4 '))
+  assert.ok(!api.includes('#### Browser workflow rules'))
+  const combined = readTask('--profiles', 'nuxt-web,nuxt-api', '--ui', '--rules', 'AI-GROUNDING-001,VERIFY-SCOPE-001')
+  assert.ok(combined.includes(adapter) && combined.includes(claims))
+  assert.ok(combined.includes('#### 13.1.1 ') && combined.includes('### 13.6 '))
+  for (const profile of ['flutter-native', 'nuxt-web']) {
+    const ui = readTask('--profiles', profile, '--ui')
+    assert.ok(ui.includes(scope) && ui.includes(claims))
+    assert.ok(!ui.includes(adapter))
+    assert.ok(ui.includes('### 6.6 ') && ui.includes('### 6.7 '))
+    assert.doesNotMatch(ui, /### 6\.1 |### 8\.9 Screen definition template/)
+    assert.equal(ui.split('#### Designing and reviewing layouts').length, 2)
+    assert.ok(ui.includes(verification.slice(verification.indexOf('### 13.6 '), verification.indexOf('### 13.7 '))))
+    assert.equal(ui.includes('### 13.3 '), profile === 'nuxt-web')
+  }
+  assert.notEqual(run('--mode', 'project', '--profiles', 'nuxt-web').status, 0)
+  assert.notEqual(run('--mode', 'task', '--brief', '--rules', 'VERIFY-SCOPE-001').status, 0)
+})
+
+test('the project template routes through the locked skill to the canonical task and verification instructions', async () => {
+  const base = resolve(skill, 'assets/project-template/docs/guidelines')
+  const template = await readFile(resolve(base, 'AGENTS.template.md'), 'utf8')
+  const guide = await readFile(resolve(skill, 'SKILL.md'), 'utf8')
+  const manifest = JSON.parse(await readFile(resolve(base, 'guideline-manifest.json'), 'utf8'))
+  assert.ok(template.includes('manage-user-skill.mjs resolve --target <project-root>'))
+  assert.ok(template.includes('Select the owners') && guide.includes('## Select the owners'))
+  for (const entry of [template, guide]) {
+    for (const rule of ['AGENT-DECISION-001', 'VERIFY-SCOPE-001', 'VERIFY-CLAIM-001']) {
+      assert.ok(entry.includes(rule), rule)
+      assert.ok(manifest.task_reading.rules[rule].length)
+    }
+  }
+  for (const section of ['designing-and-reviewing-layouts', 'compare-options-and-get-approval', '1372-risk-scoped-verification-selection',
+    '173-verify-once-then-finish-the-authorized-work', '1312-testing-agent-instructions']) {
+    assert.ok(guide.includes(`#${section})`), section)
+  }
+})
+
+function scopedFixture() {
+  const input = fixture(true)
+  input.checks.find(row => row.id === 'unit').inputs = ['src/orders.ts', 'tests/orders.ts', 'src/shared.ts']
+  input.checks.find(row => row.id === 'api').inputs = ['src/orders.ts', 'tests/api.ts', 'src/shared.ts']
+  input.checks.find(row => row.id === 'unrelated').inputs = ['src/payments.ts']
+  input.input_digests = Object.fromEntries(['src/orders.ts', 'tests/orders.ts', 'tests/api.ts', 'src/shared.ts', 'src/payments.ts']
+    .map(path => [path, 'a'.repeat(64)]))
+  return input
+}
+
+test('per-check inputs spare unaffected work and include shared dependencies, toolchains and checks themselves', () => {
+  const input = scopedFixture()
+  const run = () => planVerification(input).selected.filter(row => row.action === 'run').map(row => row.id)
+  input.evidence = evidenceFor(planVerification(input), input.bindings)
+  input.bindings.content = 'after-docs-edit'
+  assert.deepEqual(run(), ['book'])
+  input.requested_checks = ['book']
+  assert.doesNotThrow(run)
+  input.requested_checks.push('api')
+  assert.throws(run, /reusable/)
+  delete input.requested_checks
+  input.input_digests['tests/api.ts'] = 'b'.repeat(64)
+  assert.deepEqual(run(), ['book', 'api'])
+  input.input_digests['src/shared.ts'] = 'b'.repeat(64)
+  assert.deepEqual(run(), ['book', 'unit', 'api'])
+  input.input_digests = scopedFixture().input_digests
+  input.bindings.context = 'other-runtime'
+  assert.deepEqual(run(), ['book', 'unit', 'api'])
+  input.bindings.context = 'toolchain-a'
+  input.evidence.push({ ...input.evidence[1], status: 'failed' })
+  assert.deepEqual(run(), ['book', 'unit'])
+})
+
+test('direct mappings must agree with the independent input list even if the path reason looks legitimate', () => {
+  const input = scopedFixture()
+  input.impacts[1].checks.push('unrelated')
+  assert.throws(() => planVerification(input), /unrelated.*src\/orders.ts/)
+  for (const paths of [[], ['src/orders.ts', '../not-local'], ['src/orders.ts', 'src/orders.ts'], ['src/orders.ts', '/other']]) {
+    const malformed = scopedFixture()
+    malformed.checks[1].inputs = paths
+    assert.throws(() => planVerification(malformed), /inputs/)
+  }
+})
+
+test('incomplete inputs, prerequisites and full plans retain whole-content proof', () => {
+  for (const mutate of [
+    i => { delete i.input_digests['tests/api.ts'] },
+    i => { i.input_digests['tests/api.ts'] = 'unknown' },
+    i => { i.checks[2].depends_on = ['unit'] },
+    i => { i.mode = 'full'; i.full_regression = { trigger: 'explicit-request', reason: 'Inspect everything' } },
+  ]) {
+    const input = scopedFixture()
+    mutate(input)
+    input.evidence = evidenceFor(planVerification(input), input.bindings)
+    input.bindings.content = 'another-tree'
+    assert.equal(planVerification(input).selected.find(row => row.id === 'api').action, 'run')
+  }
+  const release = releaseFixture()
+  Object.assign(release.checks[2], {inputs:['src/orders.ts']})
+  release.input_digests = scopedFixture().input_digests
+  release.evidence = evidenceFor(planVerification(release), release.bindings)
+  release.bindings.content = 'other'
+  assert.ok(planVerification(release).selected.every(row => row.action === 'run'))
+})
+
+test('an ordinary change cannot use a missing deployment baseline to justify every test', () => {
+  const reason = { mode: 'full', full_regression: { trigger: 'initial-release-or-missing-baseline', reason: 'No previous deployment' } }
+  assert.throws(() => planVerification({ ...fixture(), ...reason }), /only to release/)
+  assert.doesNotThrow(() => planVerification({ ...releaseFixture(), ...reason }))
 })

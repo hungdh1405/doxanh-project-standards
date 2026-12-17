@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { validateLockMetadata } from './lock-metadata.mjs'
+import { assertVersionTransition, validateLockMetadata } from './lock-metadata.mjs'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
@@ -265,11 +265,16 @@ async function preflightInstallation(metadata, source, plan) {
   if (await exists(snapshot)) await verifySnapshot(plan.home, metadata)
   for (const home of plan.homes) {
     for (const name of [skillName, legacySkillName]) {
-      const state = await destinationState(resolve(home, name), snapshot)
+      const destination = resolve(home, name)
+      const state = await destinationState(destination, snapshot)
       // Links already owned by either the shared store or this discovery home
       // are safe to update; copied or foreign packages still require migration.
       try { await assertReplaceable(state, plan.home, source) }
       catch { await assertReplaceable(state, home, source) }
+      if (state.kind === 'other-symlink' || state.kind === 'recognized-directory') {
+        const active = await verifyPackage(state.target ?? destination)
+        assertVersionTransition(active.version, metadata.version, option('--rollback-to'))
+      }
     }
   }
   // A prior standalone Claude installation can contain versions pinned by
@@ -304,6 +309,7 @@ function projectCommand(command) {
   const target = option('--target')
   if (!target) throw new Error('--update-project requires --target')
   const args = [resolve(scriptDirectory, 'project-standards.mjs'), command, '--target', target]
+  if (option('--rollback-to')) args.push('--rollback-to', option('--rollback-to'))
   if (option('--repo-root')) args.push('--repo-root', option('--repo-root'))
   const result = spawnSync(process.execPath, args, { encoding: 'utf8' })
   if (result.stdout) process.stdout.write(result.stdout)

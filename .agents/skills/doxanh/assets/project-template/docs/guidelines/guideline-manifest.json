@@ -6,10 +6,10 @@
   "entry_template_path": "docs/guidelines/entry-template.md",
   "agent_instructions_template_path": "docs/guidelines/AGENTS.template.md",
   "semantic_baseline": {
-    "sha256": "77b2e763ac9b23e3a2a8270c20eea63eac4bb8b5656d8d7add601519b8c93a60",
-    "bytes": 654932,
-    "lines": 11133,
-    "meaning": "Doxanh 6.3.0 unifies product wording review across clients, correlates request and log examples, verifies mapped content and screenshot containers and reports manual example coverage. Complete edition reviewed 2026-12-13 against the local 6.2.0 edition."
+    "sha256": "38232270e5249ed7ae6374212c75495a60ee6117c852f7ba5462b38696e9f969",
+    "bytes": 670402,
+    "lines": 11366,
+    "meaning": "Doxanh 6.8.0 scopes verification by risk, checks isolated cosmetic coverage, and binds independent checks to their inputs. Complete edition reviewed 2026-12-17 against the local 6.7.0 candidate."
   },
   "profiles": {
     "required": [
@@ -53,6 +53,7 @@
       ]
     },
     "rules": {
+      "AGENT-DECISION-001": ["GDL-010", "GDL-110"],
       "PRODUCT-COPY-001": ["GDL-021"],
       "LOG-DIAGNOSTICS-001": ["GDL-070", "GDL-071"],
       "API-CONTRACT-001": ["GDL-060", "GDL-070", "GDL-071"],

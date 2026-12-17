@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { planUI, verifyUI } from './ui-composition-policy.mjs'
+import { pathOK, planUI, verifyUI } from './ui-composition-policy.mjs'
 
 const fullTriggers = new Set([
   'explicit-request', 'initial-release-or-missing-baseline',
@@ -34,6 +34,24 @@ function strings(value, label) {
   return value
 }
 
+// Report freshness always uses the complete tree. An independent check can
+// contribute older proof to a new changed report only for identical inputs.
+function proofBinding(input, check, ui, expanded) {
+  const whole = { check_digest: digest(check), required: bindings[check.binding] }
+  const rendered = ui.screens.filter(screen => screen.checks.some(id =>
+    id === check.id || expanded.get(check.id).has(id) || expanded.get(id).has(check.id)))
+  if (rendered.length) {
+    const contracts = rendered.map(screen => screen.contract_digest)
+    return { ...whole, check_digest: digest([check, contracts, input.bindings.environment]) }
+  }
+  if (input.mode !== 'changed' || input.release || check.binding !== 'content'
+    || !check.inputs || check.depends_on?.length || expanded.get(check.id).size
+    || check.browser_runs.length) return whole
+  const hashes = check.inputs.map(path => input.input_digests?.[path])
+  if (!hashes.every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/u.test(hash))) return whole
+  return { check_digest: digest([check, hashes]), required: ['context'] }
+}
+
 /**
  * Validate a project-owned planner export; never discover dependencies by guessing
  * filenames or run commands. The adapter supplies real Git paths, command metadata
@@ -43,12 +61,14 @@ export function planVerification(input) {
   requireThat(input?.schema_version === 3, 'schema_version must be 3; migrate UI applicability and retain browser_runs for every command')
   requireThat(['changed', 'release', 'full'].includes(input.mode), 'invalid mode')
   const changedPaths = strings(input.changed_paths, 'changed_paths')
-  requireThat(changedPaths.every(path => !path.startsWith('/') && !path.split('/').includes('..')), 'paths must be project-relative')
+  requireThat(changedPaths.every(pathOK), 'paths must be project-relative')
   requireThat(Array.isArray(input.impacts), 'impacts must be an array')
   requireThat(Array.isArray(input.checks) && input.checks.length > 0, 'checks must contain the active command catalog')
   requireThat(input.bindings && nonempty(input.bindings.content) && nonempty(input.bindings.context), 'content and context fingerprints are required')
   requireThat(input.unmatched_paths?.length === 0, 'unmatched paths require impact review before tests')
   if (input.mode === 'full') {
+    requireThat(input.full_regression?.trigger !== 'initial-release-or-missing-baseline' || input.release,
+      'a missing deployment baseline applies only to release plans')
     requireThat(fullTriggers.has(input.full_regression?.trigger) && nonempty(input.full_regression?.reason), 'full regression requires an objective trigger and evidence/reason')
   }
   else requireThat(!input.full_regression, 'full_regression is only valid in full mode')
@@ -67,6 +87,10 @@ export function planVerification(input) {
     }
     strings(check.depends_on ?? [], `${check.id}.depends_on`)
     strings(check.expands_to ?? [], `${check.id}.expands_to`)
+    if (check.inputs !== undefined) {
+      const paths = strings(check.inputs, `${check.id}.inputs`)
+      requireThat(paths.length && paths.every(pathOK), `${check.id}.inputs must be nonempty project-relative paths`)
+    }
     requireThat(Array.isArray(check.browser_runs), `${check.id}: browser_runs must be an array (empty for non-browser commands)`)
     const projects = new Set()
     for (const run of check.browser_runs) {
@@ -152,7 +176,11 @@ export function planVerification(input) {
     const ids = strings(impact.checks, `${impact.path}.checks`)
     requireThat(ids.length > 0, `${impact.path}: maintained change needs at least one check`)
     mapped.add(impact.path)
-    ids.forEach(id => select(id, `${impact.path}: ${impact.reason}`, impact.kind))
+    for (const id of ids) {
+      const inputs = checks.get(id)?.inputs
+      requireThat(!inputs || inputs.includes(impact.path), `${id}: ${impact.path} is outside registered inputs`)
+      select(id, `${impact.path}: ${impact.reason}`, impact.kind)
+    }
   }
   requireThat(changedPaths.every(path => mapped.has(path)), 'every changed path needs an impact mapping')
 
@@ -196,6 +224,11 @@ export function planVerification(input) {
   }
 
   for (const id of selected.keys()) {
+    const check = checks.get(id)
+    if (input.ui.cosmetic && !ui.checks.includes(id) && check.kind === 'runtime') {
+      requireThat(check.inputs?.includes(input.ui.cosmetic.path),
+        `${id}: additional runtime checks for a cosmetic change need a registered input`)
+    }
     const missing = [...expanded.get(id)].filter(child => !selected.has(child))
     requireThat(missing.length === 0, `${id}: aggregate includes unrelated or unselected checks: ${missing.join(', ')}; split the runner or select each affected leaf independently`)
   }
@@ -206,13 +239,12 @@ export function planVerification(input) {
     const check = checks.get(id)
     // The context fingerprint includes toolchain, environment/config and fixtures
     // as applicable. Missing proof is never replaced with a timestamp or Git SHA.
-    const required = bindings[check.binding]
-    const checkDigest = digest(check)
+    const { check_digest, required } = proofBinding(input, check, ui, expanded)
     const latest = evidence.findLast(row => row.check === id
-      && row.check_digest === checkDigest && required.every(key => nonempty(input.bindings[key])
-        && row.bindings?.[key] === input.bindings[key]))
+      && nonempty(row.bindings?.content) && row.check_digest === check_digest
+      && required.every(key => nonempty(input.bindings[key]) && row.bindings[key] === input.bindings[key]))
     const reusable = latest?.status === 'passed'
-    return { ...check, check_digest: checkDigest, reasons: [...reasons], action: reusable ? 'reuse' : 'run' }
+    return { ...check, check_digest, reasons: [...reasons], action: reusable ? 'reuse' : 'run' }
   })
   if (input.requested_checks !== undefined) {
     const requested = strings(input.requested_checks, 'requested_checks')
@@ -235,6 +267,10 @@ export function planVerification(input) {
       for (const key of [id, ...expanded.get(id)]) {
         requireThat(!executing.has(key), `requested commands repeat check ${key}`)
         requireThat(missing.has(key), `requested commands rerun reusable evidence: ${key}`)
+        for (const dependency of checks.get(key).depends_on ?? []) {
+          requireThat(!missing.has(dependency) || executing.has(dependency),
+            `${dependency} must run before ${key}`)
+        }
         executing.add(key)
       }
     }

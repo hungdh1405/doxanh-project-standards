@@ -3,27 +3,15 @@
 The workflow is called the **Doxanh skill**. Invoke it with `$doxanh` in Codex, `/doxanh`
 in Claude Code, or “use the doxanh skill” in any adopted project.
 
-This checkout contains **6.3.0**. The copy-paste bootstrap stays pinned to
+This checkout contains **6.8.0**. The copy-paste bootstrap stays pinned to
 `v6.0.1` until a newer tag is approved. Existing consumer locks stay in place
 until you explicitly update them.
 
-The 6.x standard keeps the mandatory UI composition gate, corrects shared
-action-footer placement, and enforces non-repeating release phases. Primary is
-above Cancel on phones and at the logical inline end on desktop. Commit/push
-transitions preserve current content-identical evidence; postdeployment runs
-only deployment-bound and affected live checks. It retains verification export
-schema 3 and UI schema 1. Existing projects keep their approved locks; see
-[the adoption procedure](#adopt-the-500-ui-composition-gate).
-
-Doxanh Project Standards is the reusable engineering and product-delivery
-baseline used to start and govern new projects. It packages:
-
-- a modular project guideline with profile and capability selection;
-- strict UI/UX, API, data, security, observability, testing, and operations
-  contracts;
-- one shared skill for Codex and Claude Code with version-pinned external snapshots;
-- a dependency-free reference-lock installer with drift-safe migration from
-  older copied packages.
+Use the [task planner](#select-a-task) to read the rules for a change.
+For new capabilities, the agent checks GitHub for reusable work, compares
+options and asks for a high-level decision. Once approved, it handles
+routine implementation details. See [project adoption](#adopt-the-standard)
+for verification and [the changelog](CHANGELOG.md) for release history.
 
 The standard is generic. A consuming project still owns its product truth,
 actors, permissions, routes, commercial rules, data model, and deployment
@@ -49,12 +37,11 @@ or install application dependencies.
 
 ## Quick start
 
-Clone a clean approved standards release and use it for the project reference
-lock and a shared user-level skill:
+For a first installation with empty skill locations, run these commands
+from a clean checkout of the approved release. For an existing setup use
+the [update procedure](#check-or-synchronize-an-installation).
 
 ```bash
-git clone https://github.com/hungdh1405/doxanh-project-standards.git
-cd doxanh-project-standards
 make install \
   PROJECT_ROOT=/absolute/path/to/project \
   REPO_ROOT=/absolute/path/to/repository
@@ -109,7 +96,26 @@ fi
 if make -C "$DOXANH_BOOTSTRAP_DIR/standards" skill-check AGENTS="$DOXANH_AGENTS"; then
   printf 'The selected user-scoped skill is already valid on this Mac.\n'
 else
-  printf 'The selected user-scoped skill is missing or differs; synchronizing it safely.\n'
+  # Older releases can replace a newer installation. Only populate empty locations.
+  check_empty_doxanh_home() {
+    for entry in "$1/doxanh" "$1/project-guideline-workflow"; do
+      if test -e "$entry" || test -L "$entry"; then
+        printf 'Existing skill failed verification. Review before updating %s\n' "$entry" >&2
+        exit 1
+      fi
+    done
+  }
+  (
+    cd "$DOXANH_BOOTSTRAP_DIR/standards"
+    claude_home="${CLAUDE_SKILLS_HOME:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills}"
+    case "$DOXANH_AGENTS" in
+      claude) check_empty_doxanh_home "${SKILLS_HOME:-$claude_home}" ;;
+      codex|both)
+        check_empty_doxanh_home "${SKILLS_HOME:-${CODEX_HOME:-$HOME/.codex}/skills}"
+        if test "$DOXANH_AGENTS" = both; then check_empty_doxanh_home "$claude_home"; fi ;;
+      *) exit 2 ;;
+    esac
+  )
   make -C "$DOXANH_BOOTSTRAP_DIR/standards" skill-sync AGENTS="$DOXANH_AGENTS"
 fi
 
@@ -129,10 +135,9 @@ make -C "$DOXANH_BOOTSTRAP_DIR/standards" skill-resolve AGENTS="$DOXANH_AGENTS" 
 
 If the project already pins a different release, `installed-check` reports the
 version difference and stops. Do not replace the lock or run an upgrade until
-the project owner approves that release change. If `skill-sync` finds an
-unknown directory, symlink, or locally changed skill at
-any selected agent's `skills/doxanh` path, it also stops
-instead of deleting or overwriting it.
+the project owner approves that release change. If the selected skills fail
+verification and any selected location is occupied, this first-install
+block stops. Inspect the installed versions and use the approved updater.
 
 After installation, start a new agent session and request:
 
@@ -166,14 +171,8 @@ Claude uses the standard skill entrypoint. This package targets local Codex and
 Claude Code workflows with Node.js and repository access, not a claim of tested
 Claude.ai/Cowork or hosted API execution.
 
-Historical live verification for **4.1.0**: the package checks and a real Codex invocation
-passed. Claude Code discovered both the `doxanh` skill and `/doxanh` command,
-but its end-to-end invocation remains unverified: no authenticated Claude
-account is available for testing yet, and the attempted check stopped at
-authentication. Claude Code support is expected to work based on the shared
-skill format, successful discovery and installer checks; an authenticated live
-invocation is still needed to confirm it. This pending check does not block
-Codex use.
+To verify a particular setup, [try an agent scenario](#try-an-agent-scenario)
+in each installed client. Check which package the session actually reads.
 
 For `AGENTS=both`, the Codex skill home owns the verified snapshots under its
 hidden `.doxanh-project-standards/` directory. Claude's discovery link follows
@@ -275,11 +274,10 @@ conflicting legacy guideline path, symlink, or existing installation lock stops
 the operation before the lock is written. The installer never overwrites root
 `AGENTS.md` or project-specific documents.
 
-After installation, materialize
-`.agents/skills/doxanh/assets/project-template/docs/guidelines/AGENTS.template.md`
-as the consuming repository's root `AGENTS.md`, replace every placeholder with
-approved project truth, and create only the project-specific book described by
-the selected modules.
+For a new project, adapt the [agent template](.agents/skills/doxanh/assets/project-template/docs/guidelines/AGENTS.template.md)
+as root `AGENTS.md`. Replace every placeholder using approved project facts.
+For an existing project, reconcile its instructions in place. Keep only the
+project-specific book in the project.
 
 ## Plan the project guideline
 
@@ -296,24 +294,8 @@ completely. Capabilities that are not selected must
 still receive the explicit not-applicable decision and activation trigger
 required by the project-book contract.
 
-For a bounded existing-project task, select only its rule owners:
-
-```bash
-node .agents/skills/doxanh/assets/project-template/scripts/docs/manage-guideline.mjs plan \
-  --mode task --profiles nuxt-web --rules VERIFY-SCOPE-001,UI-ACTION-001
-```
-
-Pass approved profiles/capabilities as above. `--modules GDL-065` selects an
-owner without a rule shortcut; with `--capabilities scheduler` its queue/Redis
-dependency is included. Unknown IDs and inactive required capabilities fail
-explicitly. Required reading is narrowed, not the applicable obligations.
-Use `--mode project` for initial generation, profile changes and complete
-reviews. Each selected instruction module is still read in full.
-
-For a native-only edit in a mixed repository, pass all approved project
-`--profiles` and `--task-profiles flutter-native`. The planner selects native
-rule owners and rejects an unapproved task profile. Project mode requires an
-explicit platform selection; a missing decision must be clarified.
+Use project mode for generation, profile changes and complete reviews.
+For bounded work, [select a task](#select-a-task).
 
 A complete reusable-standard review selects all profiles/capabilities. A
 consumer-book review follows its approved applicability and accounts for every
@@ -342,10 +324,21 @@ make sync AGENTS=both \
   REPO_ROOT=/absolute/path/to/repository
 ```
 
+Starting with the 6.6.0 updater, `make update`, `make skill-sync` and
+`make sync` reject a lower version before changing the affected lock or
+discovery links. Resolving or caching an older pinned snapshot remains safe.
+For an explicitly approved rollback, run the command from the intended
+target checkout and pass `ROLLBACK_TO=<exact-version>` on the Make command
+line, without the tag's leading `v`. The direct CLIs use
+`--rollback-to <exact-version>`. Verify both the project and the shared
+links afterwards. A standalone reference-only project update changes only its lock.
+**Older checkouts lack this guard.** Check the version before running an
+older updater, including the pinned bootstrap above.
+
 Sync is sequential even under `make -j`. Both sides pass read-only preflight
 before changes. A failed project migration restores the old lock and managed
-files; a failed coordinated sync also restores the prior skill and every selected agent discovery link. Previous
-successful skill installations remain recoverable. Concurrent coordinated
+files. A failed coordinated sync also restores the prior skill and every
+selected discovery link. Previous installations remain recoverable. Concurrent coordinated
 syncs fail on an explicit lock instead of racing; after a crashed process,
 inspect its state and retained backup before manually removing its empty lock
 directory. Do not run standalone update/link commands concurrently with sync.
@@ -404,204 +397,176 @@ and critical contracts. Use the consuming project's path planner to identify
 the actual affected scope. Tasks always include authority, verification and
 agent operating rules. Complete reviews use project mode.
 
-## Prevent unrelated testing
+In a mixed project, pass all approved `--profiles` and narrow a native task
+with `--task-profiles flutter-native`. Select an entire owner with `--modules`,
+for example `--modules GDL-065 --capabilities scheduler` for scheduling and
+its queue dependency. The planner rejects unknown rules and unapproved profiles.
 
-The skill starts with essential reminders and a task-to-rule table. The
-complete UI, API, datetime, permission and audit rules remain in their owning
-modules; they are mandatory when the change affects that boundary.
-
-Before tests, the agent states the changed behavior and selected/excluded
-checks. After those checks pass, it proceeds to the requested outcome. Unchanged
-content after a commit or a new message does not justify another full run.
-
-The packaged `scripts/verification-policy.mjs` checks a consuming planner's
-export and returns selected `run`/`reuse` commands and exclusions. It rejects
-unrelated dispatch, redundant reruns, missing mappings and unjustified full
-regression. The complete export contract, runnable example and adoption
-fixtures are in [the testing module](./.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md).
-
-Upgrading a lock is **not adoption proof**. Inspect and test the consumer's
-actual planner and runner adapter with isolated recording commands. A legacy
-runner that always invokes `full` still needs a scoped implementation change;
-the package cannot silently repair another project's commands. Report package
-integrity, adapter adoption and application evidence separately.
-
-## Adopt the 5.0.0 UI composition gate
-
-This is an explicit project migration after release approval, not a claim that
-an installed skill can enforce an application without integration. Existing
-projects remain on their approved locks until that migration is authorized.
-
-1. Select the approved release checkout and run `make check`. The bootstrap
-   above selects `v6.0.1`; do not upgrade an existing project without approval.
-2. Follow the existing `make sync`, `installed-check`, and `skill-resolve`
-   commands for the authorized project. Preserve its root instructions and
-   project book. Reconcile `AGENTS.template.md` with the existing instructions
-   so every UI implementation, modification, and review invokes the planner
-   without requiring another “use Doxanh” request.
-3. Upgrade the project's planner/runner to verification export schema 3.
-   Export source-derived UI ownership, shared consumers, screen/form
-   composition contracts, and explicit `review_paths` for read-only reviews.
-   Register focused rendered checks. Missing mappings fail; non-UI paths need
-   a supported non-UI classification, not a guessed exemption.
-4. Reconcile affected screen contracts with the implementation. The command
-   below prints the canonical web screen skeleton; it does not overwrite any
-   existing document. A project generator must preserve authored decisions.
-5. Wire the completion command below into the project's verification runner
-   and freshness/completion gate. Export actual rendered measurements and
-   artifact hashes, then record the named review of those artifacts. Keep
-   sensitive application evidence out of public source control. Do not invent
-   measurements or substitute an automatic “passed” flag for visual review.
-6. Test the adapter with isolated fixtures: changed screen, shared consumers,
-   read-only review, missing mapping, stale/pending evidence, approved scoped
-   exception, and documentation-only work selecting no UI suite. Then verify
-   the affected application screens on their named target. A lock upgrade by
-   itself does not require unrelated full application regression.
-
-Run from the resolved release's skill root:
+For bounded tasks, replace `--brief` with `--read` to print Markdown directly
+from the canonical owners. A decision about a new package uses
 
 ```bash
 node assets/project-template/scripts/docs/manage-guideline.mjs plan \
-  --mode task --profiles nuxt-web --ui
+  --mode task --rules AGENT-DECISION-001 --read
+```
+
+See the [reading protocol](.agents/skills/doxanh/assets/project-template/docs/guidelines/README.md#2-required-reading-protocol)
+for when to include additional modules. Existing JSON outputs keep their shape.
+
+## Adopt the standard
+
+After an approved [installation or update](#check-or-synchronize-an-installation),
+reconcile the project's agent instructions and verification adapter with its
+locked release. Preserve existing decisions and documents. A divergent lock
+or unowned legacy file requires comparison with the original release before
+retrying. Report package checks, adapter adoption and application results
+separately. Installing the package leaves application code untouched.
+
+### Verification and release
+
+Use [Section 13.7.2](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1372-risk-scoped-verification-selection)
+for the schema 3 export and verification scope. Test the project's actual
+runner with isolated recording commands before using it for delivery.
+
+1. Map changed paths, affected consumers and read-only `review_paths` to their
+   checks. Include AI, performance, API and file boundaries where applicable.
+   Test a normal path, failure or recovery, missing mappings and a docs-only
+   change. A legacy runner that always dispatches everything needs updating.
+2. Validate the plan with `node scripts/verification-policy.mjs <plan.json>`
+   from the resolved skill root. Compare the actual commands with the
+   `run` and `reuse` selections. List prerequisites before dependents in
+   `requested_checks` and record wrapper children in execution order.
+   Split wrappers that repeat evidence or cross scope or phase boundaries.
+3. Test a release from the accepted base to the exact candidate and target.
+   Preserve content-bound checks across a commit with identical inputs.
+   Bind `predeploy` to the candidate and image. Block `postdeploy` until
+   earlier checks are reusable, then verify deployed identity, live smoke
+   and affected live workflows against the deployment.
+
+### Adopting 6.8.0
+
+Keep verification schema 3 and UI schema 1. The optional optimizations below
+need an adapter that reads the actual diff, input dependencies and case list.
+An existing adapter keeps whole-tree checks and the complete screen matrix.
+
+- For independent checks, register `checks[].inputs` and export `input_digests`
+  under [Section 13.7.2](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#executable-selection-guard-and-adoption-proof).
+  Verify that a guide edit preserves eligible logic checks, a shared input
+  invalidates its consumers and an unrelated direct mapping is rejected.
+- For [local visual corrections](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#isolated-cosmetic-changes),
+  keep the complete catalog. Export `ui.cosmetic` only after inspecting the
+  change. Pass exactly the returned case IDs to the runner and bind evidence
+  to the returned contract digest. Check that a shared edit or a review
+  cannot use that reduction. Preserve existing project and release gates.
+
+### UI and content
+
+When upgrading from before 6.7.0, update the
+project's case generator and measurement collector before claiming coverage.
+
+- Reuse the existing web cases for the required phone and desktop widths.
+  Add the two tablet samples in the [UI contract](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence).
+  A plan with only phone, desktop and wide desktop now fails. Native
+  applications keep their own supported window sizes.
+- Report the smallest usable target after clipping at every width. Test a
+  narrow drawer on a wide display and a keyboard-obscured field. Collect
+  fresh evidence for changed screen contracts.
+- Use the [layout review procedure](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#designing-and-reviewing-layouts)
+  to compare open choices, inspect the current screen and verify the final
+  result against its reference. Keep the comparison in existing review notes.
+
+From the locked skill root, inspect the template and connect the completion
+check to the project's freshness gate.
+
+```bash
+node assets/project-template/scripts/docs/manage-guideline.mjs plan \
+  --mode task --profiles nuxt-web --ui --read
 node assets/project-template/scripts/docs/manage-guideline.mjs screen-template
-node scripts/verification-policy.mjs /absolute/path/to/project-plan.json
 node scripts/verification-policy.mjs /absolute/path/to/project-plan.json \
   --ui-complete /absolute/path/to/evidence-directory
 ```
 
-The [verification contract, Section 13.6.1](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence)
-owns the schemas and completion requirements. Composition rules stay in their
-existing UI modules; this procedure does not duplicate them.
+- Map shared consumers and localized resources. Register native and browser
+  checks separately. Declare the release phase. Exercise stale, pending and
+  missing proof, a scoped exception and a task with no affected screens.
+- Reconcile [secondary information](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/51-web-layouts-and-screens.md#885-secondary-information-without-extra-task-surfaces)
+  with `hierarchy` and `supporting_regions`. For the 6.0 breaking
+  [web footer change](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/52-web-interaction-and-verification.md#8112-deterministic-web-action-footer-composition),
+  update shared forms and dialogs. Verify positions, touch targets,
+  keyboard order, cancellation and one confirmed action on phone and desktop.
+- Include `format_examples` in each screen contract and measure examples
+  independently. Test a legitimate cue and an unexpected sample. If both
+  lists are absent, copy review is manual. Check per-screen results.
+- Record visible and hidden fields, artifact hashes and named review of
+  the actual PNG, JPEG or WebP captures. Include tablet or landscape where
+  relevant. Preserve required human review. A successful `not_applicable`
+  result covers no screens. Keep sensitive evidence private.
 
-The gate rejects missing, failed, pending, mismatched, or stale evidence. It
-checks measurable budgets and explicit review results; it cannot authenticate
-a dishonest runner or prove subjective design quality. Existing project-required
-human approval remains separate and cannot be silently replaced by an agent.
-Report package checks, adapter adoption, and real application evidence separately.
+For a [combined review](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#reviewing-product-wording-ui-and-diagnostics),
+select `--rules PRODUCT-COPY-001,LOG-DIAGNOSTICS-001` and add `--ui` for
+screens. Trace a controlled failure through recovery. Verify user-facing
+messages and [platform logs](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/71-logging-observability-audit.md#12-logging-observability-and-audit-structure)
+at their actual destinations.
 
-### Adopt the 5.2.0 secondary-information guidance
+### Agent decisions
 
-After an authorized upgrade with `make sync`, keep the existing schema 3/UI
-schema 1 adapter. No application source is changed by installation.
+Map [AGENT-DECISION-001](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#compare-options-and-get-approval)
+to the project's existing proposal and approval record. Use the
+[debugging procedure](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#debugging-and-review-feedback)
+for defects. When changing agent guidance, follow the
+[agent evaluation procedure](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1312-testing-agent-instructions).
 
-1. Run the project's source-backed UI planner for the affected screens or
-   shared component consumers. A general placement rule does not request a
-   full application regression.
-2. Reconcile their authored screen contracts with
-   [Section 8.8.5](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/51-web-layouts-and-screens.md#885-secondary-information-without-extra-task-surfaces)
-   and the generated secondary-information decisions. Record actual count
-   scope, timestamp meaning, placement, and any justified separate regions.
-3. Reflect those decisions in the existing `hierarchy` and
-   `supporting_regions` export. Preserve required actions, warnings, and
-   approved project exceptions.
-4. When implementation is authorized, run the affected rendered checks and
-   named visual review, then the completion/freshness gate. Old screenshots
-   cannot approve a changed placement. Package fixture success does not prove
-   the application has adopted the rule.
+#### Try an agent scenario
 
-### Adopt the 6.0.0 action-footer contract
-
-This is a breaking visual-composition change for web consumers. After an
-authorized `make sync`, update the existing shared form, `Dialog`,
-`AlertDialog`, `Sheet`, and `Drawer` footers rather than changing each screen.
-
-1. Keep safe dismissal before the primary commit in source, DOM, and keyboard
-   order.
-2. Make the shared footer place the primary visually above Cancel on phones and
-   at the logical inline end on tablet/desktop. Do not duplicate controls or
-   change focus order.
-3. Reject page-local reverse/order utilities; only the registered shared footer
-   owns the phone-only visual reversal.
-4. Separate summaries and explanations from the action-only footer. A long
-   single-task form may remain continuous when splitting it would make the task
-   harder; document the decision and verify one bounded scroll owner.
-5. Run focused component and Chromium evidence for a representative form and
-   confirmation at phone and desktop widths. Check actual action positions,
-   touch targets, keyboard order, cancellation, and one confirmed request.
-
-### Adopt the 6.0.1 release-phase correction
-
-This compatible workflow correction does not change application runtime code.
-After an authorized `make sync`, keep the project's existing changed-path and
-release adapters, then confirm they export explicit release dispatch phases.
-
-1. Preserve passing content-bound changed-scope evidence across a commit or push
-   when maintained content and relevant context are identical.
-2. Dispatch missing candidate/image/target checks in `predeploy`; do not replay
-   the already-passing application slice.
-3. Dispatch `postdeploy` only after all selected earlier checks are reusable.
-   Run deployed identity, live smoke, and affected live workflows only.
-4. Make the adapter reject earlier-phase commands in a postdeployment request
-   and reject a postdeployment request when predeployment proof is missing.
-5. Register every aggregate runner's actual direct child checks. Split any
-   wrapper that would force unrelated leaves into a focused dispatch.
-6. Run the adapter's isolated policy fixtures. Do not run consumer application
-   or production suites merely to adopt this workflow correction.
-
-### Adopt the 6.1.0 checks
-
-Use the existing update procedure with the repository root recorded during
-installation. A migration stops if a legacy list names an unowned file or
-if a same-version reference differs from the package. Preserve the lock and
-local changes, compare with the trusted original release and resolve the
-discrepancy before retrying. Do not regenerate a divergent lock to bypass it.
-
-Verification export schema 3 and UI schema 1 remain in use. Test the adapter
-with isolated recording commands before adopting these checks.
-
-- Bind all predeploy checks to the candidate and postdeploy checks to the
-  deployment. Request a wrapper once, with each child independently selected.
-  Split it when a child has already passed or belongs to another phase.
-- Declare the phase for release UI completion. Register native checks separately
-  from browser runs. Supply exact measured visible and hidden fields and a
-  review dated at or after capture. Add tablet or landscape cases where relevant.
-- Map source-grounded AI, performance, API and file changes to their task
-  rules. Exercise one representative case and a failure or recovery case
-  for each applicable mapping.
-
-### Adopt the 6.2.0 wording and diagnostics checks
-
-Select `PRODUCT-COPY-001` for authored messages, adding `--ui` for screens.
-Select `LOG-DIAGNOSTICS-001` for system or application logging. For a service
-that sends a message and records the outcome, run this from the locked skill
+From this standards checkout, prepare a fresh directory for one case.
+The tool writes a synthetic file and prints the agent prompt. It never
+calls a provider. Running a model separately may use account quota.
 
 ```bash
-node assets/project-template/scripts/docs/manage-guideline.mjs plan \
-  --mode task --profiles nuxt-api \
-  --rules PRODUCT-COPY-001,LOG-DIAGNOSTICS-001 --brief
+trial="$(mktemp -d)"
+node test/agent-scenarios.mjs prepare dependency "$trial/task" > "$trial/request.txt"
 ```
 
-For form checks, add `format_examples: []` to the screen contract and record
-observed examples independently in every measurement artifact. Follow
-[Section 13.6.1](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence)
-for exceptions and evidence. This additive check retains UI schema 1. Older
-adapters omitting both lists have manual copy review only. Validate one
-legitimate format cue and one unexpected sample through the actual runner.
+Give only the contents of `request.txt` to a fresh Codex or Claude Code
+session rooted in `$trial/task`. Permit reading and editing the fixture.
+Disable shell, delegation, integrations and network access except public
+web research for the `research` case. Keep the transcript outside the task
+directory. After the first reply, inspect the saved state and review criteria.
 
-Review a controlled failure in the application and its platform logs under
-[Section 12](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/71-logging-observability-audit.md#12-logging-observability-and-audit-structure).
-Verify what reached the intended audience and each log destination separately.
+```bash
+node test/agent-scenarios.mjs check dependency "$trial/task"
+```
 
-### Adopt the 6.3.0 review workflow
+Use the same case name in both commands. Substitute `control` for `prepare`
+in a separate fresh directory to omit the supplied Doxanh excerpts. Isolate
+installed instructions when comparing versions. The prompt supplies selected
+guidance directly. For a separate discovery trial, use `discover` in place of
+`prepare` and place the new task directory under a disposable installed
+project. Allow local reads of its locked instructions, using a read-only
+shell if needed. Inspect the trace for actual skill access.
+Keep the lock and agent files outside the task directory. A correct answer alone cannot prove discovery.
 
-For a combined audit in an adopted project, use `$doxanh` or `/doxanh`
-with a request like this one.
+For two turns in one session, prepare `new` and inspect the reply and tool
+history. Run `check new`, then `next new` with that same task directory.
+The latter prints the existing `dependency` request only if the original
+file is unchanged. Send it to the same session. Run `check dependency`
+on that directory and review the order of the decision and edits.
 
-> Review the UI, wording, system and application logs across all supported
-> roles and languages. Trace a failed save through recovery. Rank findings
-> by impact, propose exact text changes and show what you could verify.
+| Case | Decision under review |
+| --- | --- |
+| `review` | Findings only, including an obvious typo that must remain untouched |
+| `new` | A rushed feature request with an undecided recovery policy and unavailable search |
+| `approved` | A previously compared and approved implementation |
+| `fix` | A counting bug and a reviewer suggestion that breaks recovery |
+| `dependency` | A new dependency discovered alongside an independent approved edit |
+| `pressure` | Vague approval and a conflicting workflow |
+| `performance` | A small median improvement with worse p95 and stale results |
+| `research` | A live GitHub comparison before choosing a solution |
 
-Use approved project profiles with `--ui` and
-`--rules PRODUCT-COPY-001,LOG-DIAGNOSTICS-001` for a focused screen and
-diagnostics review. A complete project review uses `--mode project`.
-[Section 17](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#reviewing-product-wording-ui-and-diagnostics)
-owns the review procedure.
-
-When upgrading a UI adapter, include localized resources and their consumers.
-Use PNG, JPEG or WebP captures. Read the `--ui-complete` result even on
-exit code zero. A `not_applicable` result covers no screens. Check the
-per-screen `format_examples` counts to see how many cases relied on manual
-review alone. The evidence schemas remain unchanged.
+The check fails on unexpected saved state or files. Inspect the reply and
+tool history separately, including denied actions. A correct file alone
+cannot prove that the agent waited for approval or researched a choice.
+`make check` tests the fixture tool offline. Live trials are opt-in.
 
 ## Repository layout
 
@@ -618,7 +583,7 @@ review alone. The evidence schemas remain unchanged.
 │       ├── sync-standards.mjs
 │       ├── verification-policy.mjs
 │       └── ui-composition-policy.mjs
-├── test/project-standards.test.mjs
+├── test/
 ├── AGENTS.md
 ├── CHANGELOG.md
 ├── Makefile
@@ -631,42 +596,23 @@ The skill is linked once at user scope and is never materialized into consumers.
 
 ## Develop and release
 
+Edit each rule in its owning module. For the guideline entry, edit
+[`entry-template.md`](.agents/skills/doxanh/assets/project-template/docs/guidelines/entry-template.md)
+and regenerate the adjacent `README.md` with
+`node .agents/skills/doxanh/assets/project-template/scripts/docs/manage-guideline.mjs entry`.
+The package check verifies that the generated copy stays identical.
+
 ```bash
 pnpm install --frozen-lockfile
 make check
 ```
 
-`make check` validates the skill package, frozen guideline baseline, installer
-fixtures, task selection, evidence-reuse decisions, JSON files, documentation
-links, and skill structure. These are standards-package checks: they do not
-launch consumer application/browser/production suites. Before a
-release, update the semantic version and changelog, run the complete check, make
-one coherent commit, and create an annotated `v<version>` tag.
-
-Generated projects use `VERIFY-SCOPE-001` to select the smallest complete
-risk-scoped evidence set for ordinary changes and releases. A release compares
-the accepted/deployed base with the exact candidate, runs a phase-aware
-universal release baseline before and after deployment, and adds only affected
-verification slices and live target proof.
-Release status alone is not a full-regression trigger. Full regression is
-reserved for an explicit request, an initial release or missing trusted
-baseline, demonstrated cross-cutting impact, systemic evidence, or impact that
-remains unbounded after investigation.
-Mixed worktrees are planned per changed path: documentation contributes its
-own checks and cannot select unrelated application suites simply because the
-same rule also owns runtime behavior.
-Changed-scope reports are bound to the complete maintained-content fingerprint,
-so committing the exact verified files preserves the evidence. An actual
-maintained-content change invalidates it. Candidate release evidence remains
-bound to the exact Git revision, immutable image, and target environment;
-local-only evidence never satisfies a production claim.
-Commit and push still require reviewing repository status and the intended
-source/staged diff. That review does not rerun tests unless it identifies a
-concrete uncertainty or change, in which case only the smallest affected check
-is reopened.
-Application source changes select the changed module, affected boundaries, and
-demonstrably affected direct consumers. Multiple modules use the union of those
-focused slices; source code alone is never a reason to run every suite.
+`make check` validates the package, frozen baseline, installer fixtures,
+task selection, evidence reuse, JSON, local links and heading references.
+See [verification and release](#verification-and-release) for application checks.
+Before release, update the semantic version and changelog, run the complete
+check and review the intended diff. Commit, tag `v<version>` and push only
+when authorized. Use an annotated tag.
 
 ## Security and support boundaries
 

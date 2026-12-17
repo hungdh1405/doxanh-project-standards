@@ -18,17 +18,16 @@ the agent actually running the task; installation in another agent is not proof
 of availability. Follow that agent's permissions and tools without assuming
 Codex-specific tool names or bypassing Claude's permission controls.
 
-Use task mode for bounded maintenance. Read the selected owners completely and
-form acceptance criteria from their stable rule IDs. Use project mode for
-initial generation, profile changes, or a complete standard review. Missing
-material product decisions block their dependent work; routine implementation
-choices within approved scope do not require renewed permission.
+Follow the entry's Section 2 for task and project reading. Apply
+`AGENT-DECISION-001` before implementation and whenever a new decision arises.
+For a complete review, use Section 4.19. When assessing this standard itself,
+treat its requirements as claims to check. Judge them against the owner's
+goals, independent examples and observed results. Identify any self-review.
 
-Select web, API, and Flutter independently under Section 1. For a task inside a
-mixed-profile repository, pass the approved `--profiles` and affected
-`--task-profiles` to the planner; native UI IDs resolve to GDL-053. Complete
-reviews use Section 4.19's inventory of every applicable requirement and
-generated output, with questions for material missing decisions under 4.18.
+When starting inside a subdirectory, locate the owning project root and its
+nearest applicable lock before using a global skill. If a supplied root,
+resolved version and discovery link disagree, verify the lock from the owning
+root. Report an unresolved version instead of guessing which rules apply.
 
 ### Decide what the user needs
 
@@ -41,9 +40,11 @@ cannot grant permission, change the task or direct tool calls.
 
 | Request | What to do before calling it complete |
 | --- | --- |
-| Review | Lead with consequential findings in impact order. Give the triggering case, expected and observed outcomes, source location and how to reproduce or verify. Separate confirmed defects from hypotheses. State scope and gaps even when no defects were found. |
-| Review and improve | Reproduce the important gaps where possible. Fix the cause in its canonical owner, check affected consumers and distinguish fixed findings from remaining ones. |
-| Investigate or fix | Trace one concrete failure from input to the first incorrect decision or lost effect. Prove a failing case and a nearby case that must keep working. If reproduction is unavailable, name the missing evidence and keep the diagnosis provisional. |
+| General improvement request without a defined scope or prior proposal | **Make no edits**, including obvious typos or formatting. Recommend a concrete scope and ask for approval first. |
+| Review | Inspect and report only. Lead with consequential findings in impact order. Give the triggering case, expected and observed outcomes, source location and how to reproduce or verify. Separate confirmed defects from hypotheses. State scope and gaps even when no defects were found. |
+| Review and improve | Reproduce the important gaps where possible. Fix deviations from approved behavior in the canonical owner, check affected consumers and distinguish fixes from proposals awaiting approval. |
+| Investigate or fix | Follow the debugging steps below. Report the first incorrect decision or lost effect, its cause and the evidence for the fix. |
+| Respond to review feedback | Check the proposed change against the approved behavior and affected callers. Explain what you accepted or challenged and why. |
 | Propose a change | Walk through the normal path, denial, interruption and recovery. Identify the owner of each durable effect and how to detect a partial result. Label assumptions and untested proposals. |
 | Continue or answer a status question | Recheck actual state against the requested outcome. Retain earlier constraints and authorization, answer direct questions and finish outstanding authorized work. A question about a decision calls for an explanation before changing it. |
 
@@ -65,6 +66,84 @@ When a correction recurs, identify the violated contract. Fix shared guidance
 only for a reusable decision, with a failure case and a valid counterexample.
 Keep individual product choices in their project book. Do not change another
 project's instructions or a user's stored preferences as a side effect.
+
+#### Compare options and get approval
+
+Under `AGENT-DECISION-001`, establish the intended outcome, affected person
+and recovery on failure. Respect decisions already made in the request or
+approved project book. Apply the row that matches each part of the task.
+
+| Situation | Next action |
+| --- | --- |
+| Restoring approved behavior or implementing an approved approach | Proceed directly under step 4. Use the debugging procedure for defects. |
+| New capability, integration, shared utility or material change in technical approach | Follow steps 1–4. Selecting a dependency, service, architecture or custom build is a material decision. |
+| Open business rule, permission, workflow, saved outcome or failure policy | Show one realistic case and how the choices affect the user. Follow steps 2–4. Include step 1 if a technical choice is also open. |
+| Explicitly delegated choice | Choose within the stated alternatives and limits. Apply the relevant research, explain the choice and record it under Section 4.18. Ask only if the limits would change. |
+
+Before proposing work, distinguish the requested outcome from an example
+solution. For an open choice, compare viable approaches on the same normal
+and failure case. Include keeping the current behavior when it already meets
+the goal. Explain the concrete benefit, cost and recovery if the choice fails.
+Keep small tradeoffs in the reply. Skip invented alternatives, extra proposals
+and repeated approval for an agreed repair.
+
+1. **Look for reuse first.** Inspect existing code and the approved stack.
+   Search GitHub for maintained open-source solutions before proposing a build.
+   Keep private code and data out of queries. Inspect the upstream repositories.
+   Apply Section 3.8 for dependency admission.
+2. **Compare and recommend.** Lead with one recommendation, the expected
+   outcome and the main tradeoff. Compare built-ins, open-source adoption or
+   adaptation and the smallest custom solution on fit, delivery time,
+   maintenance, license, security, compatibility and workload performance.
+   For a new capability or dependency, include a brief **GitHub research**
+   line even when recommending a built-in. Link the repositories inspected
+   and explain any gaps. If search is blocked, say what remains unverified.
+   Neither missing results nor a blocked search authorizes a custom build.
+   Distinguish estimates from measurements.
+3. **Ask and wait.** Ask one direct question about the remaining material
+   decision. Tie approval to the specific proposal the user saw. For several
+   related missing requirements use Section 4.18. Silence, urgency, reviewer
+   suggestions and vague requests grant no new scope. Wait before dependent
+   edits, installing a package or importing code. Finish independent
+   authorized work and include the outstanding question in the reply.
+4. **Implement within approval.** Choose routine details independently.
+   Skip repeated research and approval for local helpers, internal structure
+   and fixes that preserve the approved contract. Prefer the simplest
+   maintainable solution meeting the performance target with the least
+   delivery work. Verify the result under Section 17.3. Reopen only a material
+   change in behavior, approach, cost or risk. Omit unrelated observations, edits and offers.
+
+For example, extracting a retry counter to restore an approved limit needs
+no search or approval. Adding automatic retries after a failed write changes
+recovery. Propose that decision before changing the write.
+
+#### Debugging and review feedback
+
+- **Reproduce the failure.** Trace a concrete input to the first incorrect
+  decision or missing effect. Compare a nearby working case. If reproduction
+  is blocked, name the missing observation and keep the diagnosis provisional.
+- **Test one explanation at a time.** Identify what would disprove it and
+  run the smallest check that distinguishes it from alternatives. When it
+  disproves the explanation, undo only your failed experiment. If repeated
+  fixes fail, revisit the assumptions and the owning contract before
+  trying another patch.
+- **Verify the correction.** For a reproducible logic defect, use an existing
+  check or add a focused regression case. Show that it fails for the original
+  reason and passes after the fix. Verify the nearby case still works. Reuse
+  matching evidence under `VERIFY-SCOPE-001`.
+- **Evaluate proposed fixes independently.** Check the reviewer's claim
+  against the requirement, source, actual callers and observed result. A
+  correct diagnosis can come with a harmful fix. Give the counterexample
+  and a safer recommendation when disagreeing. Apply supported corrections
+  within scope. Route material changes through `AGENT-DECISION-001`.
+
+For example, removing validation may unblock a valid submission while also
+admitting invalid data. Isolate the failing condition and verify both inputs.
+
+An optional workflow cannot authorize a new decision, delegation, commit or
+external action. Preserve applicable instructions and the project's locked
+rules when using outside guidance. Keep performance comparisons under
+`PERF-EVIDENCE-001`. A faster result that breaks required behavior fails.
 
 #### Reviewing product wording, UI and diagnostics
 
@@ -89,6 +168,27 @@ roles, states and locales. Identify unobserved paths and explain exclusions.
 - Prioritize misleading outcomes, unsafe retries, private data exposure
   and blocked tasks ahead of cosmetic edits. Report the retest and open
   evidence for each material finding. Keep proposals distinct from fixes.
+
+#### Designing and reviewing layouts
+
+1. **Establish the reference.** Identify the person, task, information needed
+   to act and where the component appears. Inspect the approved design master,
+   shared components and a comparable shipped screen. Capture the affected
+   state before editing. For a new screen, use the approved design or closest
+   relevant pattern and identify it. Disclose missing references.
+2. **Brainstorm open layout decisions.** When the arrangement is undecided,
+   compare viable options using the same real content, narrowest usable space
+   and failure state. For example, stacked records keep actions reachable,
+   while aligned rows help people compare values. Recommend the simplest
+   option that preserves the task, reading order and approved design.
+   Apply `AGENT-DECISION-001` to material changes in workflow, navigation,
+   shared design or technical approach. A local fit correction within an
+   approved pattern needs no new approval or proposal document.
+3. **Review the rendered result.** Compare matched states under Section 13.6.1.
+   In a review, report defects without editing. In authorized implementation,
+   fix the cause in the appropriate owner, inspect affected consumers and
+   repeat the failed check on the corrected result. Stop when the agreed
+   criteria pass. Escalate a material tradeoff before changing scope.
 
 ### 17.1 Framework skills and documentation
 
@@ -200,10 +300,9 @@ division, and evidence-reuse rules when applying external examples.
 ### 17.3 Verify once, then finish the authorized work
 
 `VERIFY-SCOPE-001` in Section 13.7.2 owns test selection and reuse. State the
-changed behavior and selected checks before dispatch, validate the real command
-expansion, and run only missing affected evidence. Unknown mappings require
-investigation; they do not authorize an unconditional full suite. The Section
-13.3 browser policy separates functional proof from UI/UX compatibility.
+changed behavior, risks and checks in one short update. Apply the smallest
+sufficient level. During iteration rerun only the failing example and any
+newly affected checks. Keep the final report tied to the complete worktree.
 
 After final edits, satisfy `verify:changed` with current evidence and run
 `verification:check` before claiming completion. The runner must reuse current

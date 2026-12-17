@@ -36,3 +36,16 @@ export function validateLockMetadata(lock, errors) {
     }
   }
 }
+
+// Both inputs have already passed the package's three-integer version contract.
+export function assertVersionTransition(current, target, rollbackTo) {
+  if (rollbackTo !== undefined && rollbackTo !== target) {
+    throw new Error(`rollback target ${rollbackTo} differs from the selected release ${target}`)
+  }
+  const installed = current.split('.').map(BigInt)
+  const proposed = target.split('.').map(BigInt)
+  const difference = installed.findIndex((part, index) => part !== proposed[index])
+  if (difference !== -1 && installed[difference] > proposed[difference] && rollbackTo !== target) {
+    throw new Error(`refusing downgrade from ${current} to ${target}. Use --rollback-to ${target} only for an approved rollback`)
+  }
+}

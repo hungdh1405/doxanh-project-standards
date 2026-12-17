@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { validateLockMetadata } from './lock-metadata.mjs'
+import { assertVersionTransition, validateLockMetadata } from './lock-metadata.mjs'
 import { createHash } from 'node:crypto'
 import {
   lstat,
@@ -420,6 +420,7 @@ async function update(packageData) {
   const targetInput = option('--target') ?? process.cwd()
   const projectRoot = await canonicalDirectory(targetInput, 'project root')
   const lock = await readLock(projectRoot, packageData)
+  assertVersionTransition(lock.version, packageData.metadata.version, option('--rollback-to'))
   const roots = await resolveRoots(lock)
   const legacyProjectEntries = lock.schema_version <= 2 ? lock.project_files : []
   const legacySkillEntries = lock.schema_version === 1

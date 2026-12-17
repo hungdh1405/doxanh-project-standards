@@ -6,7 +6,7 @@
 > Owner: Project owner\
 > Reviewers: Product, design, engineering, security, QA, and operations leads\
 > Profiles: Shared, Nuxt web, Nuxt API, Flutter native\
-> Last reviewed: 2026-12-13\
+> Last reviewed: 2026-12-17\
 > Canonical for: Human and AI entry into the modular new-project standard\
 > Depends on: None\
 > Produces: External guideline manifest, `AGENTS.md` template, active module plan, and the generated project-book contract\
@@ -52,9 +52,13 @@ Humans and AI agents must:
 4. run the locked package's module planner (or the consuming repository's facade):
    `--mode task --rules <ids>` / `--modules <ids>` for bounded work;
    `--mode project` for generation, profile changes or a complete review
-5. read every returned module completely, in returned order
-6. resolve material unknowns through the clarification protocol before design
-   or implementation
+5. for tasks, read the ordered Markdown from `plan --mode task --read` with
+   the same selectors or read every selected module in full. For project mode,
+   always read every returned module completely
+6. before design or implementation, resolve material unknowns through the
+   clarification protocol and apply
+   [`AGENT-DECISION-001`](./modules/110-ai-agent-rules.md#compare-options-and-get-approval)
+   to new high-level decisions
 7. generate the complete required book on initial setup; for maintenance,
    update the affected canonical outputs without regenerating unrelated chapters
 
@@ -85,8 +89,17 @@ approved platforms; native UI rules select the Flutter owner. Full reusable
 reviews include all registered profiles and capabilities and use Section 4.19's
 requirement/output matrix. Reading all requirements does not run all tests.
 
-The plan is an applicability index, not permission to ignore a cross-cutting
-shared module or invent a missing product decision.
+Use `--read` for bounded work. The planner prints original text from every
+selected owner, including test selection, stopping conditions and claims.
+Add `--ui` for rendered surfaces and `AI-GROUNDING-001` for model evaluation.
+UI tasks load the shared interaction contracts and omit the book's blank
+screen template. Add GDL-030 for architecture or GDL-051 for that template.
+`AGENT-DECISION-001` selects Section 3.8 for dependency admission.
+`VERIFY-SCOPE-001` explicitly includes the adapter export specification.
+Use `--modules GDL-080` for agent evaluation, runner implementation,
+infrastructure or release gates. Explicit module selections keep the entire
+verification owner. Follow applicable references and read full owners if
+impact is uncertain.
 
 ## 3. Module map
 

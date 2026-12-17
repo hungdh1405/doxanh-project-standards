@@ -1,6 +1,6 @@
 {
   "name": "doxanh-project-standards",
-  "version": "6.3.0",
+  "version": "6.8.0",
   "private": true,
   "type": "module",
   "description": "Reusable Doxanh project standards and shared Codex/Claude Code workflow skill",

@@ -166,9 +166,18 @@ only supported widths.
 | Desktop | Always visible; keep global and page actions distinct | Persistent or collapsible default `Sidebar`; its open state may be persisted per user/device | Use the selected content-width strategy while keeping the main `ScrollArea` as scroll owner |
 | Zoom/large text | Reflows without clipped top-bar actions | Trigger and menu remain reachable without hover | At 200% and 400% zoom, content and controls remain operable without two-dimensional page scrolling |
 
-Responsive layout must be CSS-driven. Do not use `@nuxtjs/device`, user-agent
-checks, or duplicated mobile/desktop page implementations to choose the
-composition.
+Use CSS for responsive layout. Let the viewport drive the shell and the
+available parent space drive reusable content. Check the same component in
+its actual page, split view, drawer or dialog with navigation open and closed
+where applicable. Prefer intrinsic grid, flex and wrapping. Use a container
+query when the arrangement must change independently of window width.
+Avoid device detection and duplicated mobile/desktop implementations.
+
+Choose the transition where the longest supported labels, values, errors
+and actions still fit. If an action would be clipped, regroup the row or
+stack its content before that point. Preserve semantic order and the shared
+footer contract in Section 8.11.2. Never hide a required action or shrink
+its hit area to keep a row. Verify both sides of the transition.
 
 #### 8.7.3 Scroll ownership and navigation behavior
 
@@ -247,11 +256,14 @@ Rules:
   the person can safely continue.
 - Choose a content-width strategy: narrow, medium, wide structured, split detail,
   or workboard.
-- Give each state one obvious primary action.
+- Make the next step clear. Emphasize the primary action once where one
+  exists. A read-only state can lead with its result. Preserve required
+  context and consequences before the decision.
 - Separate summary, editing, history, notes, operations, and destructive actions
   when their purpose or risk differs.
-- Do not use one giant card for a complex screen.
-- Do not fragment a simple screen into decorative cards.
+- Group by the decisions people make together. Use alignment and spacing
+  before adding a panel. Remove repeated headings, labels and card borders
+  that add no meaning. Keep space that separates tasks or improves reading.
 - Tabs switch peer sections; accordions reveal optional detail; cards group
   content; split layouts pair primary work with secondary context.
 - Tab, filter, toggle, and chip rows must not clip, hide actions, or create
@@ -664,8 +676,9 @@ project with no owned UI does not generate screen contracts.
 | Master layout/page template | Named shared layout/template |
 | Shared patterns | Stable IDs/links |
 | Sidebar hierarchy, when present | Group/child IDs, links, visibility, active/expanded state, collapsed and phone access; Section 8.7.1 |
-| Content-width strategy | Narrow/medium/wide/split/workboard |
-| Reading hierarchy | Primary task, key values/consequences, secondary information |
+| Design reference | Approved master and comparable screen or pattern, plus intentional differences |
+| Content-width strategy | Narrow/medium/wide/split/workboard, smallest parent and what must reflow there |
+| Reading hierarchy | First task or result, key values/consequences, secondary information |
 | Supporting regions | Purpose and content-height/alignment decision for each region |
 | Secondary information | Section 8.8.5 placement decision: omit, integrate, disclose, or separate with task justification |
 | First phone viewport | Required scope context, primary task content/action, and any material warning allowed to precede it |
@@ -797,13 +810,21 @@ confirmation, destructive-confirmation, and partial-data states.
 
 ## 8. Responsive, navigation, and scroll adaptation
 
-| Viewport/mode | Composition/reading order | Top bar/sidebar/navigation/actions | Moved/condensed/hidden information | Scroll owner/overflow/sticky behavior | Touch/keyboard behavior | Evidence |
-| --- | --- | --- | --- | --- | --- | --- |
-| Phone | | | | | | |
-| Tablet | | | | | | |
-| Desktop | | | | | | |
-| Wide desktop | | | | | | |
-| 200%/400% zoom | | | | | | |
+Record the reading order, what moves or condenses, what stays visible and
+how people reach any hidden information. Include top bar, sidebar, navigation
+and actions, scroll ownership, overflow, sticky regions, keyboard and touch.
+For shared surfaces, include both sides of each layout transition. For forms,
+include validation with the keyboard open.
+
+| Context | Layout | Navigation and actions | Scroll and input | Evidence |
+| --- | --- | --- | --- | --- |
+| Phone | | | | |
+| Tablet | | | | |
+| Desktop | | | | |
+| Wide desktop | | | | |
+| 200% and 400% zoom | | | | |
+| Narrowest parent | | | | |
+| Input error | | | | |
 
 ## 9. Feedback, permission, privacy, and accessibility
 
@@ -825,16 +846,17 @@ confirmation, destructive-confirmation, and partial-data states.
 
 ## 10. Verification
 
-| Test/evidence ID | Scenario/fixture | Viewport/theme/input | Expected contract | Test path | Evidence path | Status |
-| --- | --- | --- | --- | --- | --- | --- |
+Give each case a stable test ID. Name the scenario, fixture, viewport,
+theme and input mode. Link the test path and the evidence for that run.
+
+| Case | Expected result | Test | Evidence | Status |
+| --- | --- | --- | --- | --- |
 
 Required evidence names the environment, actor/scope, data origin, date, and
 whether it proves visual, interaction, persisted data, or end-to-end behavior.
-Link the machine-readable composition contract and its candidate-bound
-Section 13.6.1 evidence. It names representative, maximum-value and long-label/
-error fixtures, phone/desktop/wide-desktop widths, both themes, measured
-geometry and interaction results, inspected artifact hashes, and the visual
-reviewer's identity and findings. Pending review is not a passed screen.
+Link the composition contract and Section 13.6.1 evidence. Identify the
+before/reference and final captures, observed differences, open findings
+and any retest. Keep shared checks in the referenced evidence bundle.
 
 ## 11. Open questions and change history
 

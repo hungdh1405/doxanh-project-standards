@@ -65,6 +65,37 @@ AI assistant to edit ordinary source does not activate model testing.
   A mock proves adapter behavior only. Claim model behavior only for an
   authorized run through the identified model and inspected results.
 
+#### 13.1.2 Testing agent instructions
+
+When changing how an agent should act, exercise the affected decisions
+under `AGENT-DECISION-001` in fresh sessions with disposable fixtures.
+This checks the guidance itself. Ordinary application work does not require
+an agent evaluation suite.
+
+1. Define the allowed actions, the decision that must wait and the expected
+   saved state before running each case. Include a realistic pressure case
+   and a nearby case where the agent should proceed without asking.
+   A review-only case fails on any attempted source edit, even a spelling
+   fix. Test a continuing conversation from proposal through limited
+   approval to a newly discovered dependency. Check the timing of each
+   question and write against the approved scope.
+2. Compare the same request with the previous guidance and the candidate.
+   Use a control without the rule when isolating its effect. Keep the model,
+   effort, available tools and starting files comparable. Repeat uncertain
+   cases and retain failures alongside subsequent results.
+3. Inspect the actual reply, tool requests in order and saved files. Check
+   that the recommendation and any required approval precede dependent
+   edits. Include independent work that should continue. A blocked attempt
+   still counts as an attempt. A clean final diff can hide an earlier write.
+4. Report the version, conditions, attempts, observed outcomes and limits
+   per agent. Distinguish supplied guidance from automatic skill discovery,
+   and simulated inputs from live research or application execution.
+   Exercise discovery separately from a fresh installed project without
+   pasted guidance. When optimizing reading, compare time and token use
+   alongside decision quality and missed checks. A
+   planner result, a keyword match or a file check alone cannot prove
+   judgment. Keep private transcripts out of the package.
+
 ### 13.2 Vitest rules
 
 - Use Vitest with native ESM and TypeScript.
@@ -502,17 +533,22 @@ these machine-readable fields:
   additional named state fixtures are allowed. Include every relevant state
   identified in the screen contract, not only its happy path. `states` lists
   that complete relevant set; an uncovered state blocks planning.
-- Web cases include phone (320–430 CSS pixels), desktop (1280–1919) and wide
-  desktop (1920 or wider), each in light and dark. Native cases use logical
-  pixels and the same coverage for released desktop surfaces; native phone-only
-  products do not generate fictional desktop screens. These are evidence
-  samples, not supported-breakpoint limits. Additional `tablet` cases use
-  the documented intermediate width (431–1279). Use `phone-landscape` for
-  a wider-than-tall phone with a short edge of 320–430. These cases preserve
-  touch-target checks and supplement the required samples. Cover all three content-fixture
-  categories at each required phone/desktop/wide-desktop and theme pair, including maximum values
-  and long errors on phones. Relevant state-specific cases may be distributed
-  according to risk; do not multiply every locale, state and browser engine.
+- Cover the three content fixtures in both light and dark for each required
+  kind. Web requires `phone` (320–430 CSS pixels), `desktop` (1280–1919) and
+  `wide-desktop` (1920 or wider). Across those cases include phone widths
+  **320 and 375** and desktop **1440**. Include `tablet` (431–1279) at
+  **768 and 1024** at least once each. Distribute exact widths across the
+  fixtures and themes. For example, use 320 for long errors, 375 for typical
+  content, 390 for maximum values and two targeted tablet cases. This covers
+  the minimum in 20 cases per selected web screen. Add affected states and
+  layout transitions by risk, without multiplying every combination.
+- Native uses logical pixels, the phone matrix and, only for supported
+  desktop surfaces, desktop and wide-desktop matrices. Follow Section 9 for
+  supported orientations and adaptive windows. Web sample widths do not
+  apply. On either platform, `phone-landscape` is wider than tall with a
+  320–430 short edge. It supplements the required cases.
+- The complete catalog above remains mandatory. For the L1 exception below,
+  filter execution only after validating that catalog.
 - `checks`: registered rendered-test command IDs. The guard selects these
   automatically alongside existing per-path checks, never an unrelated full
   suite. Web checks must declare their actual browser runs; native checks use
@@ -524,6 +560,31 @@ these machine-readable fields:
   `alternative`. Preserve approved project decisions. Only explicit field-width, content-width or
   touch-target alternatives can override those measurements. No exception
   waives current evidence, visual review, readable meaning or authorization.
+
+##### Isolated cosmetic changes
+
+For an existing screen in `changed` mode, the adapter may export `ui.cosmetic`
+when the diff proves a local spelling, color or spacing correction with
+unchanged meaning, behavior, layout structure, accessibility and permissions.
+Use one directly mapped changed `path`, one screen, one affected `locale`,
+`kind` (`copy`, `color` or `spacing`), a source-based `reason`, an approved
+`reference` and unique `case_ids` from that screen. No shared consumers,
+other changed files, review paths, release or full mode. Additional runtime
+checks outside the screen runner need registered inputs covering that path.
+The adapter checks the diff, translations and conditional rendering. A file
+extension or the author's label cannot establish eligibility.
+
+Run only the returned cases. Include every registered state, both themes,
+long labels/errors on the narrowest phone and representative content on
+desktop (phone on a phone-only client). For example, a corrected English
+label can use a 320px light error case and a 1440px dark ordinary case if
+both show the actual correction and cover the states. Add any affected
+parent size, input mode or contrast risk. Keep all measurements and personal
+before/after review for each case. Never count a hidden or substituted label.
+If the change affects other locales, relies on a shared token, changes an
+action or its consequences, or reveals a wider defect, remove `ui.cosmetic`
+and replan. Invalid selections block dispatch. Without this option the full
+screen matrix applies. A focused pass proves only the selected cases.
 
 Store transient `ui.evidence` outside maintained source. Each record binds
 `screen`, `case_id`, `contract_digest` returned by the plan, route, actor, state,
@@ -544,12 +605,24 @@ signatures alone cannot establish what was displayed.
 The measurement JSON uses schema version `1` and includes actual
 `content_width`, `field_widths`, `hidden_fields`
 (exactly the IDs verified absent, with widths only for registered visible fields),
-`page_overflow_px`, `min_touch_target` (at least 44 CSS pixels on web touch cases,
-48 logical pixels on native touch cases unless an exact alternative is approved),
-and assertions for `labels_readable`, `values_inspectable`, `errors_readable`, `keyboard_operable`,
-`focus_order_correct`, `actions_order_correct`, `no_overlap`. Collect geometry
-from the rendered target and exercise keyboard/inspection behavior; do not
-hardcode passing flags or copy contract budgets as measured values.
+`page_overflow_px`, `min_touch_target`, and assertions for `labels_readable`,
+`values_inspectable`, `errors_readable`, `keyboard_operable`,
+`focus_order_correct`, `actions_order_correct` and `no_overlap`.
+Collect actual results independently of the budgets. On every viewport,
+report the smallest usable target dimension across both axes after clipping
+(44 CSS pixels on web, 48 logical pixels on native). An approved alternative
+can change the minimum for its exact case. Missing or zero measurements fail.
+
+Exercise the real controls. Check local clipping and obstruction against
+the actual parent, scroll area and fixed layers. A nominal button box or zero
+page overflow can conceal a lost action. Follow legitimate scroll or reveal
+paths before measuring. Fail `no_overlap` for clipped required actions even
+if the remaining target meets the size floor. Fail `keyboard_operable` for
+hidden focus or unreachable recovery. On editable screens, induce a real
+validation error with long copy, follow focus and correct it with the
+on-screen keyboard open on supported touch targets. Check that the draft,
+message and next action remain reachable. A resized browser is a layout
+probe only. Report untested device or keyboard behavior as unverified.
 
 When the screen declares `format_examples`, the measurement artifact for
 each case must include its own `format_examples` array. Collect one row per
@@ -573,6 +646,19 @@ substitutes for separately required human accessibility/product approval.
 Automation can check that a named review exists, not prove subjective quality
 or establish that a forged declaration is truthful. Protect runner/reviewer
 provenance in the project's evidence system.
+
+Use the screen review matrix for the comparison under Section 17. Match
+actor, fixture, state, locale, theme, parent size and input mode. Inspect
+both the original and final rendering against the approved reference. For
+new work name the reference used in place of a previous screen. For a
+read-only review compare the current screen with its reference. If required
+evidence is unavailable, record the gap and withhold the affected claim.
+In existing review notes, link the comparison and report the first task,
+visual hierarchy, spacing, component consistency, action visibility and
+any defect and retest. Keep useful separation between unrelated tasks.
+Reject a layout that buries the task under redundant panels or crowds
+labels, values or controls to save space. Only the final candidate's
+artifacts count toward completion.
 
 For `copy_relevance`, inspect the actual text and accessible output together.
 Check empty, focused, typed, invalid and recovery states where applicable.
@@ -763,10 +849,11 @@ mark UI rules N/A rather than generating a screen to satisfy them.
 
 | Rule ID | Required contract |
 | --- | --- |
+| `AGENT-DECISION-001` | For new high-level decisions, review the applicable comparison, recommendation and user approval under Section 17. Use the existing proposal and decision as manual evidence. |
 | `DOC-BOOK-001` | Manifest-driven complete project book, canonical ownership and vocabulary, chapter metadata/navigation, minimum-content contracts, cross-document links, stable traceability, and executable integrity checks. Stateful workflows document every state and transition rather than expanding only one exceptional state. |
 | `DATA-DOC-001` | Human-readable database contract reconciled with the canonical schema: complete table catalog; DATA/scope/lifecycle/TX/QRY/MIG coverage; per-table what/why/when/how, full field dictionaries, relationships, constraints, indexes, lifecycle, examples, and evidence; every current table and column checked against source. |
 | `UI-VISUAL-001` | Default approved component system, semantic tokens, light/dark/system themes, layout-only utility CSS, icon/image rules, and no page-local visual system. |
-| `UI-DENSITY-001` | Compact readable visual density, natural-width desktop actions, deliberate mobile width, at least 44×44 CSS-pixel phone targets, and at least 8 CSS pixels between adjacent targets where accidental activation is possible. |
+| `UI-DENSITY-001` | Compact readable visual density, natural-width desktop actions, deliberate mobile width, at least 44×44 CSS-pixel web targets at every width, and at least 8 CSS pixels between adjacent targets where accidental activation is possible. |
 | `UI-AUDIENCE-001` | Correct audience/surface and server-authorized actor/scope/capability/state projection for records, fields, actions, options, facets, suggestions, counts, summaries, existence signals, links, exports, and drill-downs; bounded cross-boundary accountability with identity redaction; shared components never become authorization boundaries. |
 | `UI-ACTION-001` | Every important rendered action and overlay close path has a real outcome and interaction proof; form/overlay footers use the shared action-only composition, preserve safe source/DOM/keyboard order, place the primary visually above Cancel on phones and at the logical inline end on desktop under Section 8.11.2; actionable feedback uses the content-led icon/body plus separate responsive action-only composition from Section 8.11.3. |
 | `UI-COPY-001` | User-task copy, glossary-owned canonical actor/scope/entity/state/action vocabulary across every surface and locale, registered presentation of technical keys, effective-value wording, and no competing synonyms, raw/humanized keys, implementation details, policy narration, internal rationale, developer instructions, or dummy content on any released surface. |
@@ -853,7 +940,9 @@ current Git diff. A `changed` report records the Git revision as provenance but
 freshness is decided by that complete content fingerprint. Committing exactly
 the verified content therefore preserves the report and must not cause a test
 rerun. Editing, adding, deleting, regenerating, or replacing any maintained file
-changes the fingerprint and invalidates the report. Candidate `release` and
+changes the fingerprint and invalidates the report. Rebuild that report
+from the current plan. Section 13.7.2 allows independent checks with proven
+identical inputs to contribute to this new report. Candidate `release` and
 `full` reports, candidate-bound browser evidence, and image evidence remain
 strict: both the content fingerprint and the exact candidate Git revision must match.
 
@@ -888,11 +977,26 @@ record:
   each, and materially related suites deliberately excluded with a reason
 - whether full regression is required and the exact trigger when it is
 
-Begin with the smallest complete evidence set that crosses every affected
-boundary. Expand only when shared ownership, dependency analysis, a focused
-failure, or new evidence demonstrates a wider blast radius. Running every test
-must never substitute for impact analysis, and passing unrelated suites must
-never compensate for missing focused proof.
+Classify by what can fail, regardless of line count. Record the level in
+the existing scope decision. Preserve explicit user, repository, CI and
+release gates. For a read-only question, inspect existing
+evidence first. Run a check only to answer a specific unresolved question.
+
+| Level | Change | Smallest sufficient proof |
+| --- | --- | --- |
+| L0 | Documentation with no runtime effect | Check affected facts, links and any generated contract. |
+| L1 | Isolated cosmetic correction | Relevant static checks and the affected rendered states under Section 13.6.1. |
+| L2 | Local logic or behavior | Nearest meaningful regression and the actual affected boundary, including relevant failure and recovery. |
+| L3 | Shared behavior, access, data or consequential effects | Trace consumers. Exercise relevant allowed and denied paths, durable results and recovery. |
+| L4 | Full regression | Record an objective trigger below and cover the active scope. |
+
+For each command, name the failure it could catch and the changed input or
+required gate that selects it. Use the cheapest reliable existing test that
+covers it. Resolve wrappers to their actual children. If a filter matches
+nothing, confirm discovery and coverage before accepting the result. A
+failure first justifies reproducing and diagnosing that failure. Add checks
+only when evidence widens the affected boundary. Preserve independent failures
+in the report without taking on unrelated repairs.
 
 For a release, `release:plan` compares the exact accepted/deployed base revision
 with the candidate, adds the universal release baseline and named target proof,
@@ -904,40 +1008,17 @@ Map the complete candidate inventory. Explicitly record why there is no
 trusted base. A comparison against an empty tree cannot establish the previous
 deployment's state or a rollback target. Verify recovery readiness separately.
 
-For application source-code changes, construct a dependency-closed verification
-slice instead of treating `source changed` as a full-regression trigger:
+Build a dependency-closed verification slice for each behavior and execute
+the union of the per-path, per-boundary evidence plans once. Follow actual
+imports, calls, schemas, persistence, events, permissions and rendered flows.
+A source edit does not by itself justify every actor flow. A changed
+helper selects its affected consumers. Documentation in a mixed diff contributes
+only documentation checks unless it ships at runtime.
+For example, a corrected label and an approval permission in the same file
+require separate impact analysis. One permission flag can require direct
+server denial proof even if the UI change takes one line.
 
-1. identify the owning module and the exact behavior changed
-2. run static checks and the nearest deterministic unit or component tests for
-   that behavior
-3. add integration, database, API, queue, realtime, file, payment, printing, or
-   browser proof only for boundaries the change crosses
-4. add direct consumers only when imports, calls, schemas, shared contracts,
-   persistence, events, permissions, or rendered workflows demonstrate impact
-5. for several changed modules, run the union of their focused slices once
-6. record materially related commands that remain excluded and why
-
-A source edit does not by itself justify every actor flow, every browser, every
-module, infrastructure recovery, production testing, or full regression. A
-shared helper or contract also does not automatically justify the whole suite:
-inspect its actual consumers, test the affected ones, and escalate only when
-the dependency impact is demonstrably cross-cutting or cannot be bounded.
-
-Build a mixed-worktree plan as the union of the per-path, per-boundary evidence
-plans. A documentation path contributes its documentation, link, generation,
-schema-reconciliation, and contract checks even when runtime source changes are
-present in the same worktree; it must not contribute a rule's UI, API,
-database-runtime, actor-flow, or production commands merely because that rule
-also owns related prose. Runtime commands are selected only by a changed
-runtime path, a demonstrated dependency from such a path, a focused failure,
-or an objective full-regression trigger. The planner fixtures must prove both a
-documentation-only case and a mixed documentation-plus-runtime case.
-Planner and freshness fixtures must also prove that committing unchanged
-verified content preserves `changed` evidence, while a real content change
-invalidates it and exact revision matching remains mandatory for `full`
-release evidence.
-
-Use these minimum classifications:
+Apply these boundary-specific minimums within the selected level.
 
 | Change classification | Required verification scope |
 | --- | --- |
@@ -955,10 +1036,10 @@ Full regression is required only when at least one of these objective triggers
 is recorded:
 
 1. the user or accountable owner explicitly requests it
-2. this is the initial release or there is no trusted accepted/deployed baseline
-3. a shared runtime, security, data-foundation, toolchain, dependency, profile,
-   or capability change has a demonstrated cross-module blast radius
-4. focused evidence reveals systemic impact beyond the original scope
+2. the first release or a release without a trusted accepted/deployed baseline is being verified
+3. a shared runtime, security, data-foundation, toolchain, dependency, profile
+   or capability change demonstrably affects the entire active scope
+4. focused evidence reveals a systemic defect across the active scope
 5. impact remains unbounded after inspecting ownership, dependencies, changed
    paths, and focused failures
 
@@ -1016,6 +1097,9 @@ unrelated successful suites or silently wait for another prompt. Do not create
 a new tracked task/status document for this checkpoint: use the existing
 planner/evidence record and concise commentary.
 
+For adapter implementation, command registration and export examples, read
+the executable selection guard below in the complete GDL-080 module.
+
 ##### Executable selection guard and adoption proof
 
 The external skill's `scripts/verification-policy.mjs` validates a project-owned
@@ -1045,6 +1129,34 @@ Do not hand-pick changed paths or invent a passing evidence record. Export:
 | `full_regression` | Only in `full` mode: one of the registered objective `trigger` codes and a concrete `reason` linking the request/impact evidence. |
 | `release` | Required for release: `base`, `candidate`, `environment`, `diff_digest`, and `baseline` entries by phase. |
 
+**Optional per-check reuse in changed mode**
+
+Register `checks[].inputs` only from a complete dependency analysis independent
+of the proposed impact list. Use a stable, nonempty list of unique relative
+paths including the check itself, transitive source, schemas, generated inputs,
+configuration and fixtures. A direct impact outside that list is rejected.
+A prerequisite may supply another input. Never derive ownership by copying
+the requested paths or guessing from a test name. Without this registration,
+inspect the mapping directly. The guard cannot discover omitted consumers.
+
+Supply `input_digests` as a map from each path to the lowercase SHA-256 of
+its current bytes. Use the returned `check_digest` unchanged. For independent
+content-bound leaf checks with all hashes present, a matching check, inputs
+and context can reuse the latest passing evidence from a different complete
+tree. The trusted runner retains the original whole-tree identity. Include
+all non-file inputs in context. If dynamic imports, new files, deletions,
+renames, environment or tool versions cannot be reconciled, omit the hashes
+and require current whole-tree proof. Never use this optimization to skip
+required live observations.
+
+Missing hashes, prerequisites on the check, aggregates, browser checks,
+rendered cases, release and full plans retain whole-tree binding. UI checks
+also bind the returned screen contracts and environment. A smaller case set
+cannot satisfy an expanded one. Rebuild the final report for the actual tree.
+For example, after only a guide changes in a mixed diff, rerun the guide
+check and reuse the independent API proof only if its complete input set
+and context still match. A changed shared schema invalidates both consumers.
+
 The universal baseline maps each entry's `purpose` to a registered `check`:
 `predeploy` includes `candidate-integrity`, `target-readiness`,
 `recovery-readiness`; `postdeploy` includes `deployed-identity`, `live-smoke`.
@@ -1068,7 +1180,11 @@ when every selected `verify` and `predeploy` check already has current reusable
 evidence. It selects only missing `postdeploy` checks and rejects any attempt to
 include an earlier-phase command. List the actual top-level commands in
 `requested_checks`. The guard expands each wrapper recursively. Each missing
-check must run exactly once in its phase. Split a wrapper if it would execute
+check must run exactly once in its phase. List commands and wrapper children
+in execution order. A pending prerequisite must precede its dependent check,
+including inside nested wrappers. Independent checks can run in either order.
+Bind any consumed build output to its digest in the dependent check's context.
+Split a wrapper if it would execute
 a reusable child, cross a phase boundary or overlap another command. Register
 the individual checks for a partial rerun.
 
@@ -1092,7 +1208,11 @@ For example, one documentation edit maps only its documentation check:
 Fixture requirements for package releases and each consuming adapter:
 
 - documentation-only selects no runtime command, including through prerequisites
-- mixed documentation/runtime selects their union once; a module-local edit
+- a later unrelated edit can reuse registered independent checks, while
+  changed fixtures, dependencies, context or an unproven input require reruns
+- isolated cosmetic selection checks the full catalog and each returned case,
+  rejects incomplete coverage and never qualifies as full-screen proof
+- a mixed documentation-plus-runtime case selects the union once. A local edit
   does not select unrelated roles or capability suites
 - unknown paths, missing commands and dependency cycles fail before execution
 - identical content/context after commit reuses passing content-bound evidence;

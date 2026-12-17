@@ -639,8 +639,9 @@ repository and approved product/domain chapters do not answer them:
 
 Question rules:
 
-- Ask a small prioritized batch of related questions instead of one vague
-  request for “more requirements.”
+- Group related missing facts in one short request. For the resulting
+  high-level choice, use `AGENT-DECISION-001` in Section 17. Ask only about
+  decisions that remain open.
 - Clarification is iterative. Ask again at a later gate when new evidence exposes
   a material ambiguity; an earlier answer does not authorize guessing unrelated
   decisions.

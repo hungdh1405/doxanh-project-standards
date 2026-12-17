@@ -200,11 +200,8 @@ provider behavior to fill a matrix heading.
 | State ID | Trigger/data condition | Visible composition and exact copy | Primary/secondary actions | Disabled/hidden behavior | Feedback/recovery | URL/pending-state preservation | Permission/activity | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-7. responsive adaptation:
-
-| Viewport/mode | Composition and reading order | Approved navigation/actions | Moved/condensed/hidden information | Scroll owner/overflow/sticky behavior | Touch/keyboard behavior | Evidence |
-| --- | --- | --- | --- | --- | --- | --- |
-
+7. responsive adaptation using the Section 8.9 screen template's layout
+   matrix or its native equivalent, including narrow hosts and input recovery
 8. every create/update/delete confirmation plus destructive/financial action,
    permission, privacy, localization, time/number/currency formatting,
    light/dark, zoom, reduced-motion, and accessibility decisions

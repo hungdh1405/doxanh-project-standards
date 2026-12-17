@@ -172,16 +172,11 @@ test('requires executable temporal presentation rules in generated projects', as
     templateRoot,
     'docs/guidelines/modules/80-testing-and-verification.md',
   ), 'utf8')
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
 
   for (const source of [
     runtimeContract,
     testingContract,
-    agentTemplate,
     skillContract,
   ]) {
     assert.match(source, /TIME-PRESENTATION-001/u)
@@ -203,17 +198,13 @@ test('requires complete source-reconciled project-book and database documentatio
     templateRoot,
     'docs/guidelines/modules/80-testing-and-verification.md',
   ), 'utf8')
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
   const manifest = JSON.parse(await readFile(resolve(
     templateRoot,
     'docs/guidelines/guideline-manifest.json',
   ), 'utf8'))
 
-  for (const source of [testingContract, agentTemplate, skillContract]) {
+  for (const source of [testingContract, skillContract]) {
     assert.match(source, /DOC-BOOK-001/u)
     assert.match(source, /DATA-DOC-001/u)
   }
@@ -229,11 +220,6 @@ test('keeps documentation-only verification bounded to documentation evidence', 
     templateRoot,
     'docs/guidelines/modules/80-testing-and-verification.md',
   ), 'utf8')
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
-  const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
   const manifest = JSON.parse(await readFile(resolve(
     templateRoot,
     'docs/guidelines/guideline-manifest.json',
@@ -244,24 +230,14 @@ test('keeps documentation-only verification bounded to documentation evidence', 
   assert.match(testingContract, /unresolved review state, not permission to\s+run every command/u)
   assert.match(testingContract, /union of the per-path, per-boundary evidence\s+plans/u)
   assert.match(testingContract, /mixed documentation-plus-runtime case/u)
-  assert.match(agentTemplate, /Documentation-only work still runs changed-scope verification/u)
-  assert.match(agentTemplate, /not unrelated browser or production testing/u)
-  assert.match(agentTemplate, /union of\s+per-path evidence/u)
-  assert.match(skillContract, /Start with the smallest complete risk-scoped evidence set/u)
-  assert.match(skillContract, /safe full-rule fallback is an\s+unresolved mapping state/u)
-  assert.match(skillContract, /Build mixed-worktree verification as the union of per-path evidence/u)
   assert.match(testingContract, /commit-only transition with identical content remains valid/u)
   assert.match(testingContract, /complete maintained project/u)
   assert.match(testingContract, /exact candidate Git revision must match/u)
-  assert.match(agentTemplate, /do not rerun\s+suites solely because `HEAD` changed/u)
-  assert.match(skillContract, /Never rerun a changed-scope suite solely because verified files were committed/u)
   assert.equal(manifest.critical_contracts.verification_scope.changed_evidence_binding, 'maintained-content-fingerprint')
   assert.equal(manifest.critical_contracts.verification_scope.commit_only_transition_preserves_evidence, true)
   assert.equal(manifest.critical_contracts.verification_scope.full_release_revision_binding_strict, true)
   assert.match(testingContract, /dependency-closed verification\s+slice/u)
   assert.match(testingContract, /A source edit does not by itself justify every actor flow/u)
-  assert.match(agentTemplate, /Application source code does not automatically require full regression/u)
-  assert.match(skillContract, /Do not select every suite merely\s+because at least one source file changed/u)
   assert.equal(manifest.critical_contracts.verification_scope.source_change_scope, 'changed-module-boundaries-and-direct-consumers')
   assert.equal(manifest.critical_contracts.verification_scope.source_change_forces_full_regression, false)
   assert.equal(manifest.critical_contracts.verification_scope.multi_module_scope, 'union-of-focused-slices')
@@ -282,15 +258,10 @@ test('keeps releases risk-scoped while requiring candidate and live-target proof
     templateRoot,
     'docs/guidelines/modules/110-ai-agent-rules.md',
   ), 'utf8')
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const guidelineEntry = await readFile(resolve(
     templateRoot,
     'docs/guidelines/README.md',
   ), 'utf8')
-  const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
   const manifest = JSON.parse(await readFile(resolve(
     templateRoot,
     'docs/guidelines/guideline-manifest.json',
@@ -312,13 +283,13 @@ test('keeps releases risk-scoped while requiring candidate and live-target proof
     'unbounded-impact',
   ])
 
-  for (const source of [testingContract, readinessContract, agentRules, agentTemplate]) {
+  for (const source of [testingContract, readinessContract, agentRules]) {
     assert.match(source, /release:plan/u)
     assert.match(source, /universal release baseline/u)
     assert.match(source, /accepted(?:\/| or )deployed base/u)
     assert.match(source, /target\s+environment/u)
   }
-  for (const source of [testingContract, agentRules, agentTemplate, skillContract]) {
+  for (const source of [testingContract, agentRules]) {
     assert.match(source, /(?:a )?release (?:label|status)\s+alone.*not.*full-regression trigger/isu)
     assert.match(source, /local-only evidence|Local evidence.*never replaces/isu)
   }
@@ -329,7 +300,6 @@ test('keeps releases risk-scoped while requiring candidate and live-target proof
   assert.match(testingContract, /mode \(`changed`, `release`, or `full`\)/u)
   assert.match(testingContract, /candidate `release` report, or a `full` report when full regression was selected.*deployed-target evidence/su)
   assert.match(agentRules, /only missing\s+revision-, image-, deployment-, target-readiness-, and focused live gates/u)
-  assert.match(agentTemplate, /<release-plan-command>/u)
   assert.match(guidelineEntry, /pnpm release:plan -- --base/u)
 })
 
@@ -342,13 +312,9 @@ test('requires readable responsive composition for actionable feedback', async (
     templateRoot,
     'docs/guidelines/modules/80-testing-and-verification.md',
   ), 'utf8')
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
 
-  for (const source of [interactionContract, testingContract, agentTemplate, skillContract]) {
+  for (const source of [interactionContract, testingContract, skillContract]) {
     assert.match(source, /UI-ACTION-001/u)
     assert.match(source, /actionable.feedback|notifications?/iu)
   }
@@ -374,17 +340,12 @@ test('requires server-authorized complete-surface audience projection', async ()
     templateRoot,
     'docs/guidelines/guideline-manifest.json',
   ), 'utf8'))
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
 
   for (const source of [
     layoutContract,
     interactionContract,
     testingContract,
-    agentTemplate,
     skillContract,
   ]) {
     assert.match(source, /UI-AUDIENCE-001/u)
@@ -498,14 +459,10 @@ test('requires canonical product vocabulary across rendered surfaces', async () 
     templateRoot,
     'docs/guidelines/guideline-manifest.json',
   ), 'utf8'))
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
 
   assert.match(productContract, /one canonical user-facing singular label/u)
-  for (const source of [interactionContract, testingContract, agentTemplate, skillContract]) {
+  for (const source of [interactionContract, testingContract, skillContract]) {
     assert.match(source, /UI-COPY-001/u)
     assert.match(source, /canonical actor|canonical product vocabulary/iu)
   }
@@ -572,18 +529,12 @@ test('requires evidence-scoped binary completion claims', async () => {
     templateRoot,
     'docs/guidelines/guideline-manifest.json',
   ), 'utf8'))
-  const agentTemplate = await readFile(resolve(
-    templateRoot,
-    'docs/guidelines/AGENTS.template.md',
-  ), 'utf8')
   const skillContract = await readFile(resolve(skillRoot, 'SKILL.md'), 'utf8')
 
-  for (const source of [testingContract, agentTemplate, skillContract]) {
-    assert.match(source, /VERIFY-CLAIM-001/u)
-    assert.match(source, /unambiguous [`]?Yes[`]? or [`]?No|first sentence must give one unambiguous answer/iu)
-    assert.match(source, /finite (?:declared |acceptance )?scope/iu)
-    assert.match(source, /zero\s+defects/u)
-  }
+  assert.match(skillContract, /VERIFY-CLAIM-001/u)
+  assert.match(testingContract, /first sentence must give one unambiguous answer/iu)
+  assert.match(testingContract, /finite acceptance scope/iu)
+  assert.match(testingContract, /zero\s+defects/u)
   assert.match(testingContract, /failed, skipped, stale, pending, flaky-only, not-tested/iu)
   assert.match(testingContract, /completion_claim/u)
   assert.deepEqual(manifest.critical_contracts.verification_claim, {

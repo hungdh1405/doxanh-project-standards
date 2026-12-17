@@ -9,6 +9,17 @@ import { planUI, verifyUI, UI_RULES } from '../.agents/skills/doxanh/scripts/ui-
 import { planVerification } from '../.agents/skills/doxanh/scripts/verification-policy.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex')
+function layoutCase(kind, width, height, theme, fixture) {
+  const phone = kind === 'phone'
+  const max = Math.min(width - 32, 960)
+  return {
+    id: `${kind}-${theme}-${fixture}`, state: fixture === 'long-labels-errors' ? 'validation' : 'editing',
+    fixture, locale: 'en', theme, viewport: { kind, width, height },
+    max_content_width: max, hidden_fields: [],
+    field_widths: { quantity: { min: 80, max: 160 }, title: { min: phone ? 200 : 400, max: Math.min(max, 900) } },
+  }
+}
+
 function screen(id = 'edit') {
   return {
     id, route: '/records/:id', actor: 'authorized editor', task: 'Edit a record',
@@ -21,14 +32,15 @@ function screen(id = 'edit') {
       { id: 'quantity', meaning: 'Number of copies', value_kind: 'integer', value_limit: '1 to 999', format: '3 decimal digits', unit: 'copies', width_strategy: 'Bounded short control, label above', inspection: 'Complete formatted number visible' },
       { id: 'title', meaning: 'Record title', value_kind: 'text', value_limit: '200 characters', format: 'plain text', unit: 'none', width_strategy: 'Fill constrained editor', inspection: 'Keyboard horizontal inspection while editing; wrapping detail view' },
     ],
-    cases: ['phone', 'desktop', 'wide-desktop'].flatMap((kind, index) => ['light', 'dark'].flatMap(theme => ['representative', 'maximum-values', 'long-labels-errors'].map(fixture => ({
-      id: `${kind}-${theme}-${fixture}`, state: fixture === 'long-labels-errors' ? 'validation' : 'editing',
-      fixture, locale: 'en', theme,
-      viewport: { kind, width: [390, 1440, 2560][index], height: 900 },
-      max_content_width: index === 0 ? 358 : 960,
-      hidden_fields: [],
-      field_widths: { quantity: { min: 80, max: 160 }, title: { min: index === 0 ? 200 : 400, max: index === 0 ? 358 : 900 } },
-    })))),
+    cases: [
+      ...['phone', 'desktop', 'wide-desktop'].flatMap(kind => ['light', 'dark'].flatMap(theme =>
+        ['representative', 'maximum-values', 'long-labels-errors'].map((fixture, index) => {
+          const width = kind === 'phone' ? [375, 390, 320][index] : kind === 'desktop' ? 1440 : 2560
+          return layoutCase(kind, width, 900, theme, fixture)
+        }))),
+      layoutCase('tablet', 768, 1024, 'light', 'long-labels-errors'),
+      layoutCase('tablet', 1024, 768, 'dark', 'representative'),
+    ],
     checks: ['layout'], exceptions: [],
   }
 }
@@ -54,11 +66,11 @@ async function evidence(input, root) {
     const name = `${entry.id}-${scenario.id}`
     // These are policy fixtures, not claimed browser or subjective-design proof.
     const measurement = {
-      schema_version: 1, content_width: scenario.viewport.kind === 'phone' ? 358 : 960,
+      schema_version: 1, content_width: Math.min(scenario.viewport.width - 32, 960),
       page_overflow_px: 0, hidden_fields: scenario.hidden_fields,
       ...(Object.hasOwn(entry, 'format_examples') ? { format_examples: [] } : {}),
       field_widths: Object.fromEntries(Object.keys(scenario.field_widths).map(id => [id,
-        id === 'quantity' ? 120 : scenario.viewport.kind === 'phone' ? 350 : 850])),
+        id === 'quantity' ? 120 : Math.min(scenario.viewport.width - 42, 850)])),
       labels_readable: true, values_inspectable: true, errors_readable: true,
       keyboard_operable: true, focus_order_correct: true, actions_order_correct: true, no_overlap: true,
       min_touch_target: entry.platform === 'native' ? 48 : 44,
@@ -116,7 +128,7 @@ test('missing mappings, rules, commands, numeric strategy and incomplete viewpor
     input => { delete input.ui.screens[0].supporting_regions[0].purpose },
     input => { delete input.ui.screens[0].supporting_regions[0].sizing },
     input => { delete input.ui.screens[0].fields[0].width_strategy },
-    input => { input.ui.screens[0].cases.pop() },
+    input => { input.ui.screens[0].cases = input.ui.screens[0].cases.filter(row => row.id !== 'wide-desktop-dark-long-labels-errors') },
     input => { input.ui.screens[0].cases[0].viewport.width = 1440 },
     input => { input.ui.screens[0].states.push('empty') },
     input => { input.ui.screens[0].cases = input.ui.screens[0].cases.filter(row => row.id !== 'phone-dark-maximum-values') },
@@ -201,11 +213,7 @@ test('oversized number, stretched content, unreadable fields, target and keyboar
     row => { row.keyboard_operable = false }, row => { row.min_touch_target = 24 },
     row => { row.actions_order_correct = false }, row => { row.page_overflow_px = 1 },
   ]) await withEvidence(async (input, root) => {
-    const ref = input.ui.evidence[0].measurement_artifact
-    const row = JSON.parse(await readFile(resolve(root, ref.path), 'utf8'))
-    alter(row); const source = JSON.stringify(row)
-    await writeFile(resolve(root, ref.path), source); ref.sha256 = hash(source)
-    input.ui.evidence[0].visual_review.measurement_sha256 = ref.sha256
+    await changeMeasurement(input.ui.evidence[0], root, alter)
     assert.equal((await verifyUI(input, root)).status, 'not_verified')
   })
 })
@@ -287,6 +295,7 @@ test('native phone-only UI selects its native harness without manufacturing desk
     input.ui.screens[0].platform = 'native'
     input.ui.screens[0].desktop_supported = false
     input.ui.screens[0].cases = input.ui.screens[0].cases.filter(row => row.viewport.kind === 'phone')
+      .map(row => layoutCase('phone', 390, 844, row.theme, row.fixture))
     assert.throws(() => planVerification(input), /native evidence requires/)
     input.checks[1].browser_runs = []
     delete input.browser_policy
@@ -296,24 +305,74 @@ test('native phone-only UI selects its native harness without manufacturing desk
   })
 })
 
-test('tablet and landscape supplement the baseline and retain touch checks', async () => {
+test('web width samples share the existing cases and cannot be replaced by a nearby width or landscape', () => {
+  const input = fixture()
+  const cases = input.ui.screens[0].cases
+  assert.equal(planVerification(input).ui.screens[0].cases.length, 20)
+  for (const width of [320, 375, 768, 1024, 1440]) {
+    const affected = cases.filter(row => row.viewport.width === width)
+    for (const row of affected) row.viewport.width++
+    assert.throws(() => planVerification(input), new RegExp(`missing.*${width}`))
+    for (const row of affected) row.viewport.width--
+  }
+  const tablet = cases.find(row => row.viewport.width === 768)
+  tablet.viewport = { kind: 'phone-landscape', width: 768, height: 375 }
+  assert.throws(() => planVerification(input), /missing.*768/)
+  input.ui.screens[0].cases = cases.filter(row => !['tablet', 'phone-landscape'].includes(row.viewport.kind))
+  assert.throws(() => planVerification(input), /missing.*768.*1024/)
+})
+
+async function changeMeasurement(row, root, changes) {
+  const path = resolve(root, row.measurement_artifact.path)
+  const data = JSON.parse(await readFile(path, 'utf8'))
+  if (typeof changes === 'function') changes(data)
+  else Object.assign(data, changes)
+  const source = JSON.stringify(data)
+  await writeFile(path, source)
+  row.visual_review.measurement_sha256 = row.measurement_artifact.sha256 = hash(source)
+}
+
+test('every viewport checks effective target size on web and native, including wide windows', async () => {
   await withEvidence(async (input, root) => {
-    const cases = input.ui.screens[0].cases
-    for (const viewport of [{ kind: 'tablet', width: 1024, height: 1366 }, { kind: 'phone-landscape', width: 960, height: 390 }]) {
-      cases.push({ ...cases.find(row => row.viewport.kind === 'desktop'), id: viewport.kind, viewport })
+    const entry = input.ui.screens[0]
+    entry.cases.push(layoutCase('phone-landscape', 960, 390, 'light', 'representative'))
+    for (const [platform, minimum] of [['web', 44], ['native', 48]]) {
+      entry.platform = platform
+      if (platform === 'native') {
+        input.checks[1].browser_runs = []
+        delete input.browser_policy
+      }
+      assert.doesNotThrow(() => planVerification(input))
+      await evidence(input, root)
+      assert.equal((await verifyUI(input, root)).status, 'scope_complete')
+      const byKind = new Map(input.ui.evidence.map(row => [row.viewport.kind, row]))
+      assert.equal(byKind.size, 5)
+      for (const row of byKind.values()) await changeMeasurement(row, root, { min_touch_target: minimum - 1 })
+      const result = await verifyUI(input, root)
+      assert.equal(result.failures.filter(row => row.includes('touch-target')).length, byKind.size)
     }
+  })
+})
+
+test('a desktop target alternative applies only to its approved case and cannot excuse a hidden action', async () => {
+  await withEvidence(async (input, root) => {
+    const entry = input.ui.screens[0]
+    const id = 'desktop-light-representative'
+    entry.exceptions.push({ id: 'compact', status: 'approved', case_id: id, criterion: 'touch-target',
+      target: 'screen', reason: 'Dense editor on a pointer-only station', approval: 'ADR-8',
+      reviewer: 'Design owner', contract_ref: 'docs/adr/8.md', alternative: 'Keyboard and pointer with spacing' })
     await evidence(input, root)
+    const row = input.ui.evidence.find(row => row.case_id === id)
+    await changeMeasurement(row, root, { min_touch_target: 36 })
+    assert.equal((await verifyUI(input, root)).status, 'not_verified')
+    row.applied_exceptions = ['compact']
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
-    for (const row of input.ui.evidence.slice(-2)) {
-      const path = resolve(root, row.measurement_artifact.path)
-      const data = JSON.parse(await readFile(path, 'utf8'))
-      const source = JSON.stringify({ ...data, min_touch_target: 20 })
-      await writeFile(path, source)
-      row.visual_review.measurement_sha256 = row.measurement_artifact.sha256 = hash(source)
+    for (const size of [undefined, 0, -1]) {
+      await changeMeasurement(row, root, { min_touch_target: size })
+      assert.equal((await verifyUI(input, root)).status, 'not_verified')
     }
-    assert.equal((await verifyUI(input, root)).failures.filter(row => row.includes('touch-target')).length, 2)
-    cases.shift()
-    assert.throws(() => planVerification(input), /missing phone/)
+    await changeMeasurement(row, root, { min_touch_target: 36, no_overlap: false })
+    assert.equal((await verifyUI(input, root)).status, 'not_verified')
   })
 })
 
@@ -328,12 +387,7 @@ test('format examples are optional and restricted to one justified, visible cue 
       assert.throws(() => planVerification(input), /format.example/)
     }
     async function inspect(examples) {
-      const row = input.ui.evidence[0]
-      const path = resolve(root, row.measurement_artifact.path)
-      const measurement = JSON.parse(await readFile(path, 'utf8'))
-      const source = JSON.stringify({ ...measurement, format_examples: examples })
-      await writeFile(path, source)
-      row.measurement_artifact.sha256 = row.visual_review.measurement_sha256 = hash(source)
+      await changeMeasurement(input.ui.evidence[0], root, { format_examples: examples })
       return verifyUI(input, root)
     }
     delete entry.format_examples
@@ -414,11 +468,7 @@ test('exact approved exceptions preserve alternative designs but cannot waive re
     input.ui.screens[0].exceptions.push({ id: 'numeric-slider', status: 'approved', case_id: 'phone-light-representative', criterion: 'field-width', target: 'quantity', reason: 'Approved large accessible slider', approval: 'ADR-007 approved', reviewer: 'Design owner', contract_ref: 'docs/adr/007.md', alternative: 'Slider with separate readable value' })
     await evidence(input, root)
     const row = input.ui.evidence[0]
-    const data = JSON.parse(await readFile(resolve(root, row.measurement_artifact.path), 'utf8'))
-    data.field_widths.quantity = 300
-    const source = JSON.stringify(data)
-    await writeFile(resolve(root, row.measurement_artifact.path), source)
-    row.measurement_artifact.sha256 = row.visual_review.measurement_sha256 = hash(source)
+    await changeMeasurement(row, root, data => { data.field_widths.quantity = 300 })
     assert.equal((await verifyUI(input, root)).status, 'not_verified')
     row.applied_exceptions = ['numeric-slider']
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
@@ -520,4 +570,92 @@ test('commit-only evidence is reusable, release revision and deployment proof st
     assert.equal(result.status, 1, result.stderr)
     assert.equal(JSON.parse(result.stdout).status, 'not_verified')
   })
+})
+
+function cosmeticFixture() {
+  const input = fixture()
+  input.ui.cosmetic = {
+    path: 'app/Edit.vue', kind: 'copy', locale: 'en', reason: 'Only a repeated letter was removed, with the same meaning and interaction.',
+    reference: 'Approved Edit screen', case_ids: ['phone-light-long-labels-errors', 'desktop-dark-representative'],
+  }
+  return input
+}
+
+test('local cosmetic work validates the complete catalog but collects only selected, reviewed cases', async t => {
+  const root = await mkdtemp(resolve(tmpdir(), 'doxanh-local-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const input = cosmeticFixture()
+  const screen = planVerification(input).ui.screens[0]
+  assert.equal(input.ui.screens[0].cases.length, 20)
+  assert.deepEqual(screen.cases.map(row => row.id), input.ui.cosmetic.case_ids)
+  await evidence(input, root)
+  assert.equal(input.ui.evidence.length, 2)
+  assert.equal((await verifyUI(input, root)).status, 'scope_complete')
+  input.ui.evidence[1].visual_review.status = 'pending'
+  assert.equal((await verifyUI(input, root)).status, 'not_verified')
+  input.ui.evidence[1].visual_review.status = 'passed'
+  delete input.ui.cosmetic
+  assert.notEqual(planUI(input).screens[0].contract_digest, screen.contract_digest)
+  assert.equal((await verifyUI(input, root)).status, 'not_verified')
+})
+
+test('cosmetic selection cannot hide a shared dependency, broader work, missing states or a partial catalog', () => {
+  for (const change of [
+    i => { i.mode = 'full' }, i => { i.release = {} }, i => { i.review_paths.push('app/Edit.vue') },
+    i => { i.changed_paths.push('other.ts') }, i => { i.ui.cosmetic.kind = 'permissions' },
+    i => { i.ui.cosmetic.path = 'other.vue' }, i => { i.ui.cosmetic.reference = '' },
+    i => { i.ui.cosmetic.locale = 'vi' }, i => { i.ui.cosmetic.case_ids.reverse().pop() },
+    i => { i.ui.cosmetic.case_ids.push('unknown') }, i => { i.ui.cosmetic.case_ids.push(i.ui.cosmetic.case_ids[0]) },
+    i => { i.ui.cosmetic.case_ids[1] = 'desktop-light-representative' },
+    i => { i.ui.cosmetic.case_ids[1] = 'phone-dark-representative' },
+    i => { i.ui.cosmetic.case_ids[0] = 'phone-light-representative' },
+    i => { i.ui.screens[0].states.push('empty'); i.ui.screens[0].cases[1].state = 'empty' },
+    i => { i.ui.screens[0].cases.pop() },
+    i => { i.ui.paths[0].screens.push('other'); i.ui.screens.push(screen('other')) },
+    i => { i.ui.paths[0].consumers.push('c'); i.ui.paths.push({path:'c',reason:'shared',screens:['edit'],consumers:[]}) },
+  ]) {
+    const input = cosmeticFixture()
+    change(input)
+    assert.throws(() => planUI(input), /cosmetic|missing web samples/, String(change))
+  }
+})
+
+test('native cosmetic work keeps phone cases on a phone-only client and excludes browser work', () => {
+  const input = cosmeticFixture()
+  const s = input.ui.screens[0]
+  s.platform = 'native'
+  s.desktop_supported = false
+  s.cases = s.cases.filter(row => row.viewport.kind === 'phone')
+  for (const row of s.cases.filter(row => row.viewport.width === 320)) row.viewport.width = 360
+  input.ui.cosmetic.case_ids[1] = 'phone-dark-representative'
+  input.checks[1].browser_runs = []
+  delete input.browser_policy
+  assert.equal(planVerification(input).ui.screens[0].cases.length, 2)
+})
+
+test('changing the selected cases, environment or content invalidates the UI command as well as its captures', () => {
+  const input = cosmeticFixture()
+  input.checks[1].inputs = ['app/Edit.vue']
+  input.input_digests = { 'app/Edit.vue': 'a'.repeat(64) }
+  const layout = () => planVerification(input).selected.find(row => row.id === 'layout')
+  input.evidence = [{ check: 'layout', status: 'passed', bindings: { ...input.bindings }, check_digest: layout().check_digest }]
+  assert.equal(layout().action, 'reuse')
+  input.bindings.content = 'another-tree'
+  assert.equal(layout().action, 'run')
+  input.bindings.content = 'source-digest'
+  input.bindings.environment = 'other'
+  assert.equal(layout().action, 'run')
+  input.bindings.environment = 'isolated-render'
+  input.ui.cosmetic.case_ids.push('tablet-dark-representative')
+  assert.equal(layout().action, 'run')
+  delete input.ui.cosmetic
+  assert.equal(layout().action, 'run')
+})
+
+test('an unrelated application test cannot ride along with a cosmetic correction', () => {
+  const input = cosmeticFixture()
+  input.impacts[0].checks.push('unrelated-payment')
+  assert.throws(() => planVerification(input), /unrelated-payment.*registered input/)
+  input.checks[2].inputs = ['billing.ts']
+  assert.throws(() => planVerification(input), /outside registered inputs/)
 })

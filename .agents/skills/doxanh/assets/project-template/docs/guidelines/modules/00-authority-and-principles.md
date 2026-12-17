@@ -6,7 +6,7 @@
 > Owner: Project owner\
 > Reviewers: Product, design, engineering, security, QA, and operations leads\
 > Profiles: Shared, Nuxt web, Nuxt API, Flutter native\
-> Last reviewed: 2026-12-13\
+> Last reviewed: 2026-12-17\
 > Canonical for: Generating, reviewing, implementing, verifying, and operating a project book for the selected web, API, and native surfaces\
 > Depends on: None\
 > Produces: `docs/book-manifest.yaml`, `docs/book-manifest.schema.json`, the project-specific chapter family, and the documentation command contract in Section 4\

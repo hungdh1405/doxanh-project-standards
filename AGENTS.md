@@ -27,8 +27,10 @@
    frozen semantic baseline and package version intentionally.
 4. Keep installation fail-safe: never silently overwrite a consumer's local
    divergence, root `AGENTS.md`, or project-specific documentation.
-5. Run `make check` after the final edit. For installer behavior, also exercise
-   install, check, update, conflict, and nested-project fixtures.
+5. During iteration use the affected test file or named case. Run `make check`
+   once after the final edit. It includes the Node tests and installer fixtures.
+   For installer changes verify install, check, update, conflict and nested
+   projects. Reuse matching results. A review or commit alone needs no rerun.
 6. Report exact evidence and untested boundaries. Do not claim that installing
    prose alone makes a consuming project compliant.
 

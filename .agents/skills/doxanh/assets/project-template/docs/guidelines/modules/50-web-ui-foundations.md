@@ -20,13 +20,10 @@ Applying those decisions does not require a new ADR. Green primary and the
 Section 8.7 administrative sidebar shell are starter defaults when those
 decisions are missing, not reasons to replace an approved design.
 
-For an existing screen, compare the approved master, shared shell/components,
-and one comparable shipped screen before editing. Keep the same typography,
-density, spacing rhythm, control variants, and action placement. Fix a repeated
-pattern in its shared owner when the requested scope calls for it; do not invent
-a page-local visual system or redesign unrelated screens. Review the changed
-screen in context against that reference at the relevant phone/desktop widths,
-themes and interaction states. Source classes alone do not prove consistency.
+Use Section 17's layout review procedure. Match the approved typography,
+spacing rhythm, density, control variants and action placement. Correct a
+repeated defect in the shared composition within scope. Keep unrelated
+screens and approved brand decisions intact.
 
 ### 8.2 shadcn-vue theme
 
@@ -56,12 +53,10 @@ for every active web surface.
 - Prefer default or built-in small variants where they preserve readability.
 - Use one density consistently within the same product surface.
 - Keep body text at least 16px on mobile.
-- Keep touch targets at least 44×44 CSS pixels; a compact visual icon may have a
-  larger hit area.
-- Verify the rendered hit area; upstream default/small component sizes may be
-  below this minimum. Apply the required minimum dimensions in one shared
-  responsive composition using supported layout/size props. Do not shrink the
-  requirement to fit a preset or add different sizing fixes to individual pages.
+- Keep at least 44×44 CSS pixels of usable target area at every width,
+  including wide touch displays. A compact icon may have a larger hit area.
+  Check the rendered target after clipping. Use shared supported size or
+  layout variants when upstream controls fall short.
 - Keep related actions close and unrelated actions clearly separated.
 - Use natural-width desktop actions by default.
 - Use full-width mobile actions only when they improve reach and clarity.

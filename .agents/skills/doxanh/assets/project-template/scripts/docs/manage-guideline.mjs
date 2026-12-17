@@ -40,7 +40,7 @@ function planOptions() {
       args: process.argv.slice(3),
       options: {
         ...Object.fromEntries(selectors.map(name => [name, { type: 'string', multiple: true }])),
-        ...Object.fromEntries(['ui', 'brief', 'help'].map(name => [name, { type: 'boolean', multiple: true }])),
+        ...Object.fromEntries(['ui', 'brief', 'read', 'help'].map(name => [name, { type: 'boolean', multiple: true }])),
       },
     }).values
   }
@@ -62,10 +62,11 @@ function planOptions() {
 function showHelp() {
   console.log(`Usage: node manage-guideline.mjs plan --mode project --profiles <list> [--capabilities <list>]
        node manage-guideline.mjs plan --mode task [--profiles <list>] [--task-profiles <subset>]
-         [--capabilities <list>] [--rules <list>] [--modules <list>] [--ui] [--brief]
+         [--capabilities <list>] [--rules <list>] [--modules <list>] [--ui] [--brief | --read]
 
 Use each list option once, with comma-separated values. --brief omits exclusions
-and contract details. Task mode needs --rules, --modules or --ui. Approved
+and contract details. --read prints the canonical task instructions as Markdown.
+Explicit modules are always read in full. Task mode needs --rules, --modules or --ui. Approved
 capabilities enable module selection without selecting unrelated task owners.
 Profiles: ${manifest.profiles.optional.join(', ')}
 Capabilities: ${manifest.capabilities.join(', ')}
@@ -736,17 +737,17 @@ async function check() {
     '<release-plan-command>',
     '<changed-verification-command>',
     '<verification-freshness-command>',
-    'Never claim `100%`',
-    '`UI-COPY-001`',
-    '`UI-CONTROL-001`',
-    '`UI-DENSITY-001`',
+    '`AGENT-DECISION-001`',
+    'Select the owners',
+    'plan --mode task --read',
+    '--mode project',
+    '--ui',
+    'Section 13.6.1',
     '`VERIFY-SCOPE-001`',
     '`VERIFY-CLAIM-001`',
+    'Section 13.7.2',
+    'Section 17.3',
     'safe full-rule fallback',
-    'objective full-regression trigger',
-    'release label alone is not a',
-    'universal release baseline',
-    'Local-only evidence cannot satisfy a production claim',
   ]
   for (const token of requiredAgentTemplateTokens) {
     if (!agentInstructionsTemplate.includes(token)) {
@@ -830,6 +831,45 @@ function isActive(module, profiles, capabilities) {
   return values.some(value => selected.has(value))
 }
 
+// Keep every selected owner. Only trim unrelated setup, generation and
+// runner details on bounded tasks. Explicit modules retain their full text.
+function taskText(id, source, rules, explicitModules, taskProfiles) {
+  if (explicitModules.has(id)) return source
+  function section(start, end) {
+    const from = start ? source.indexOf(start) : 0
+    const to = end ? source.indexOf(end) : source.length
+    if (from < 0 || to <= from || (start && source.lastIndexOf(start) !== from)
+      || (end && source.lastIndexOf(end) !== to)) {
+      fail(`${id}: missing or ambiguous reading boundary. Read the full module and repair the planner`)
+    }
+    return source.slice(from, to)
+  }
+  if (id === 'GDL-010' && rules.has('AGENT-DECISION-001')) return section('### 3.8 ')
+  if (explicitModules.size) return source
+  const ui = [...rules].some(rule => rule.startsWith('UI-'))
+  if (ui && id === 'GDL-030') return section('### 6.6 ')
+  if (ui && id === 'GDL-051') return section(null, '### 8.9 Screen definition template')
+  if (id !== 'GDL-080') return source
+
+  const common = new Set(['AGENT-DECISION-001', 'VERIFY-SCOPE-001', 'VERIFY-CLAIM-001', 'PRODUCT-COPY-001'])
+  const feature = [...rules].some(rule => !common.has(rule) && !rule.startsWith('UI-'))
+  const web = taskProfiles.has('nuxt-web')
+  const nativeOnly = taskProfiles.has('flutter-native') && !web && !taskProfiles.has('nuxt-api')
+  const apiOnly = taskProfiles.has('nuxt-api') && !web
+  return [
+    section(null, '#### 13.1.1 '),
+    rules.has('AI-GROUNDING-001') && section('#### 13.1.1 ', '#### 13.1.2 '),
+    !nativeOnly && feature && apiOnly && section('### 13.2 ', '#### Browser workflow rules'),
+    !nativeOnly && feature && apiOnly && section('#### Direct API automation rules', '#### Accessibility automation'),
+    !nativeOnly && feature && apiOnly && section('### 13.4 ', '### 13.6 '),
+    !nativeOnly && !apiOnly && (feature || (ui && web)) && section('### 13.2 ', feature ? '### 13.6 ' : '### 13.4 '),
+    ui && section('### 13.6 ', '### 13.7 '),
+    section('#### 13.7.2 ', '##### Executable selection guard'),
+    rules.has('VERIFY-SCOPE-001') && section('##### Executable selection guard', '#### 13.7.3 '),
+    section('#### 13.7.3 ', '### 13.8 '),
+  ].filter(Boolean).join('')
+}
+
 async function plan() {
   const options = planOptions()
   if (options.help) return showHelp()
@@ -847,7 +887,8 @@ async function plan() {
   if (options.ui || [...rules].some(rule => rule.startsWith('UI-'))) {
     manifest.task_reading.ui_required.forEach(rule => rules.add(rule))
   }
-  const requestedModules = options.modules
+  if (options.read && (mode !== 'task' || options.brief)) fail('--read requires task mode without --brief')
+  const requestedModules = new Set(options.modules)
   if (mode === 'project' && (rules.size || requestedModules.size)) fail('rule/module selectors require --mode task')
   if (mode === 'project' && taskProfiles.size) fail('--task-profiles requires --mode task')
   if (mode === 'task' && !rules.size && !requestedModules.size) fail('task mode requires --rules, --modules or --ui')
@@ -893,6 +934,16 @@ async function plan() {
     }
   }
   const active = mode === 'project' ? available : available.filter(module => requestedModules.has(module.id))
+  if (options.read) {
+    const texts = await Promise.all(active.map(async module => {
+      const source = await readFile(resolve(projectRoot, module.path), 'utf8')
+      const body = taskText(module.id, source, rules, options.modules, taskProfiles)
+      const scope = source === body ? 'full' : 'selected sections'
+      return `# ${module.id} · ${module.title} (${scope})\n\n${body}`
+    }))
+    process.stdout.write(texts.join('\n'))
+    return
+  }
   const selection = {
     schema_version: 1,
     mode,

@@ -420,7 +420,10 @@ This section is the canonical contract for `UI-ACCESS-001`.
 - Use semantic elements before ARIA.
 - Keep one clear `h1` and a logical heading hierarchy.
 - Provide a skip-to-main-content link in navigation-heavy layouts.
-- Preserve visible focus rings.
+- Keep focus visible while tabbing in both directions, following validation
+  links and returning from overlays. Reserve space for sticky controls or
+  let them scroll away when they obscure the active task. Test with the
+  on-screen keyboard open and the actual validation message visible.
 - Match keyboard order to the visual reading order except for the shared
   phone footer in Section 8.11.2. Verify its safe dismissal first in keyboard
   traversal and its primary action first in the visual stack.
@@ -437,8 +440,8 @@ This section is the canonical contract for `UI-ACCESS-001`.
   functionality without two-dimensional page scrolling; document legitimate
   exceptions such as maps, diagrams, and complex data tables.
 - Respect `prefers-reduced-motion`.
-- Keep phone touch targets at least 44×44 CSS pixels with at least 8px separation
-  where accidental taps are likely.
+- Apply Section 8.3 target sizing. Keep at least 8 CSS pixels of separation
+  on phones where accidental taps are likely.
 
 ### 8.14 Images and icons
 
@@ -545,10 +548,7 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
 
 #### Layout
 
-- [ ] Reflow works at 320 CSS pixels without loss of non-excepted content or functionality.
-- [ ] Phone composition is intentional at 375px.
-- [ ] Tablet composition is intentional at 768px and 1024px.
-- [ ] Desktop composition is intentional at 1440px.
+- [ ] Section 13.6.1 samples cover the web layout, including reflow under Section 8.13.
 - [ ] Pages use the approved shared shell/navigation/scroll composition. The
   default administrative shell uses its top bar, shadcn-vue
   `Sidebar`/`SidebarTrigger`, and layout-owned main `ScrollArea` when selected.
@@ -564,7 +564,7 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
   default administrative shell uses one main `ScrollArea`.
 - [ ] There is no horizontal page scroll.
 - [ ] Tabs, filters, toggles, and chips use an intentional wrap, scroll, collapse, or alternate-control strategy.
-- [ ] Breakpoint boundaries and fluid resizing between evidence widths were tested.
+- [ ] Resize the actual parent through layout transitions, including the narrowest shared use. Check for locally clipped actions even with no page overflow.
 - [ ] Long forms/details are grouped; the page is not a wall.
 - [ ] Desktop actions and fields are not unintentionally full width.
 - [ ] Sticky/fixed regions do not cover content.
@@ -673,8 +673,7 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
 #### Evidence
 
 - [ ] The screen contract's test/evidence matrix has no unexplained missing required scenario.
-- [ ] Each important screen has current 320px reflow plus 375px, 768px, 1024px, and 1440px evidence.
-- [ ] Both light and dark modes have current evidence.
+- [ ] Compare the approved reference and before/after states under Section 13.6.1, with both themes represented.
 - [ ] At least one important interaction or failure state is captured.
 - [ ] Evidence proves wheel, touch, keyboard, route reset, back/forward
   restoration, approved navigation adaptation, and pagination within the

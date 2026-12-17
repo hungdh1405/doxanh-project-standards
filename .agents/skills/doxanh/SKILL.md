@@ -8,10 +8,12 @@ description: Use for UI/UX, product wording and log reviews, debugging, implemen
 ## Start from the request
 
 1. Read applicable `AGENTS.md` and `CLAUDE.md`. Inspect status, preserve unrelated
-   work and identify the requested outcome. A review alone authorizes findings.
-   For “review and improve”, fix verified issues within scope. Keep existing
-   authorization for Git or external actions and never infer it from an edit.
-2. In an adopted project, resolve the lock from the available skill directory.
+   work and identify the authorized scope under GDL-110 before any edit.
+   Keep reviews and requests without a concrete scope read-only. Preserve
+   existing Git permissions and never infer external authority from edits.
+2. Locate the owning project root, including from a nested folder. Check
+   its lock before relying on a user-level installation. Resolve from the
+   available skill directory with `PROJECT_ROOT` set to that owning root.
    Use the printed root for **all** further skill files and commands, including
    its `SKILL.md` if different. Resolution is read-only. A missing snapshot
    needs the approved version, never an automatic lock upgrade.
@@ -23,33 +25,42 @@ description: Use for UI/UX, product wording and log reviews, debugging, implemen
    In the standards repository itself use the source skill. For initial setup
    or a requested upgrade, follow [Installation](#installation).
 3. Read the [entry](assets/project-template/docs/guidelines/README.md), its
-   [manifest](assets/project-template/docs/guidelines/guideline-manifest.json),
-   approved project book and actual source and tests. Establish the actor,
-   intended result and failure or recovery case. Separate current behavior,
-   requested behavior and proposed decisions. Ask only about material unknowns
-   after checking available evidence. Continue independent work.
+   [manifest](assets/project-template/docs/guidelines/guideline-manifest.json)
+   and the affected project book, source and tests.
+4. Follow [`AGENT-DECISION-001`](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#compare-options-and-get-approval)
+   for comparison and approval. For every new capability or proposed dependency,
+   include a **GitHub research** line in the reply even when search is unavailable.
+   Ask for the open decision itself (for example, which roles may approve).
+   Never ask whether to wait for required approval.
+   Implement approved details without asking again. For a review paired
+   with improvements, fix demonstrated gaps within the agreed outcome and
+   separate any new policy choice for the owner.
 
 ## Select the owners
 
 Run the project's `rules:plan` for anticipated paths, then use the locked
 planner from the resolved skill root. Pass approved profiles and capabilities.
-Example for an existing project with a native-only change to file handling
+For example, a native file change in a project with two clients uses
 
 ```sh
 node assets/project-template/scripts/docs/manage-guideline.mjs plan --mode task \
   --profiles nuxt-web,flutter-native --task-profiles flutter-native \
-  --capabilities files --ui --rules FILE-LIFECYCLE-001 --brief
+  --capabilities files --ui --rules FILE-LIFECYCLE-001 --read
 ```
 
-Read every selected module in order and turn its rules into acceptance
-criteria. Task profiles narrow an approved selection. Capabilities make owners
-available. Select the rules or modules for the actual work, including affected
-dependencies. Use `plan --help` for selectors. A package plan cannot discover
+Read the ordered `--read` output for bounded work. Use `--brief` for a
+JSON inventory. Follow applicable cross-references.
+Use `--modules` to request an entire owner when needed. Project mode
+always requires complete modules. Capabilities make owners available. Select
+the rules or modules for the actual work, including affected dependencies.
+Use `plan --help` for selectors. A package plan cannot discover
 the application's changed paths.
 
 | Work | Select with `--rules` or `--modules` |
 | --- | --- |
-| Review, diagnosis, implementation | GDL-110 covers task decisions and uncertain writes. GDL-080 owns `VERIFY-SCOPE-001` and `VERIFY-CLAIM-001`. Both load automatically. |
+| Material technical choices | Include `AGENT-DECISION-001` for dependency admission and approval. |
+| Review, diagnosis, implementation | GDL-110 covers decisions, uncertain writes and [debugging and review feedback](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#debugging-and-review-feedback). GDL-080 owns `VERIFY-SCOPE-001` and `VERIFY-CLAIM-001`. Both load automatically. |
+| Agent instruction changes | Select `--modules GDL-080` and check behavior under [Section 13.1.2](assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1312-testing-agent-instructions) in the affected agents. |
 | Product wording in any channel | `PRODUCT-COPY-001` for audience, verified outcome, next action and locale. Include email, push, activity, reports and exports. Add `--ui` for screens. |
 | System and application logs | `LOG-DIAGNOSTICS-001` for platform evidence, operation, stage, impact, correlation and redaction. Verify durable activity separately. |
 | Web or Flutter UI | Use `--ui` even for read-only reviews. Includes `UI-COPY-001` for canonical actor and product terms, `UI-CONTROL-001` for choices and `UI-ACTION-001` for forms and actionable feedback. |
@@ -61,28 +72,14 @@ the application's changed paths.
 | Performance or capacity | `PERF-EVIDENCE-001` for matched measurements, endpoint p95, errors and regressions. |
 | Conditional capabilities | `ENTRY-SHARE-001`, `COMMERCIAL-001`, `FILE-LIFECYCLE-001`. Select GDL-062 for payments/printing, GDL-064 for cache, GDL-065 for jobs/scheduling and GDL-066 for realtime. |
 | Project book | `DOC-BOOK-001` plus the affected content owner. Add GDL-023 for UI, GDL-024 for system contracts, GDL-053 for native detail and `DATA-DOC-001` for schema reconciliation. |
-| Release | GDL-090 and GDL-100 plus affected owners. Identify the base, candidate, target and dispatch phase. |
+| Release | GDL-080, GDL-090 and GDL-100 plus affected owners. Identify the base, candidate, target and dispatch phase. |
 
-For a combined wording and log review, select both rules above and add
-`--ui` for screens. Follow [the review workflow](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#reviewing-product-wording-ui-and-diagnostics).
-Rank findings by user impact. Give exact wording changes, trace a failure
-across the available records and state what remains unverified.
-
-For framework work, use [GDL-110 Section 17.1](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#171-framework-skills-and-documentation).
-Read the relevant installed skills and official documentation for the pinned
-versions. Report missing guidance and follow the setup rules there. For
-human-facing drafts apply [GDL-020 Section 4.5](assets/project-template/docs/guidelines/modules/20-project-book-system.md#45-documentation-quality-rules).
-
-For UI, read the approved design and a comparable shipped screen. Preserve
-the shared shell, components, density, navigation, responsive action order and
-task-focused copy. Start with labels and actions. Omit example values,
-repeated subtitles and instructions by default. Keep a single format cue
-only for real ambiguity. Preserve critical warnings and accessible recovery.
-Apply GDL-080 Section 13.6.1 automatically, including
-shared consumers, field sizing, measured states and personal visual inspection.
-A scoped dialog review cannot certify the whole page. Use native runners for
-native UI. Chrome/Chromium owns browser functionality. Other browsers default
-to focused UI/UX checks unless a specific risk, failure or request expands them.
+For wording and logs follow the [review procedure](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#reviewing-product-wording-ui-and-diagnostics).
+For framework work follow [Section 17.1](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#171-framework-skills-and-documentation).
+For human-facing drafts use [Section 4.5](assets/project-template/docs/guidelines/modules/20-project-book-system.md#45-documentation-quality-rules).
+For UI follow [Designing and reviewing layouts](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#designing-and-reviewing-layouts)
+and the [composition and evidence gate](assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence).
+Compare the affected states and shared consumers in each platform's own runner.
 
 ## Complete reviews and generation
 
@@ -99,30 +96,18 @@ owner per decision. Preserve authored content and prove generation idempotent.
 
 ## Verify and finish
 
-- Before tests, state the change, affected risks, selected and excluded checks
-  and why. Start with the smallest complete risk-scoped evidence set.
-  Build mixed-worktree verification as the union of per-path evidence.
-  Do not select every suite merely because at least one source file changed.
-  A safe full-rule fallback is an unresolved mapping state. Resolve it first.
-- After final edits run the actual-worktree plan. Validate the project's export
-  with `node scripts/verification-policy.mjs <plan.json>` before dispatch.
-  Check real wrapper expansion. Report a missing adapter and inspect actual
-  commands. Run required gates and missing affected proof, then check freshness
-  and aggregate results. Reopen only for changed inputs, a relevant failure,
-  missing proof or a demonstrated wider risk.
-- After selected checks pass, continue to the authorized outcome. Before
-  commit/push recheck status, intended source and staged changes, including hook
-  or generator edits. Never rerun a changed-scope suite solely because verified files were committed.
-  Confirm complete content and relevant context still match. When requested,
-  commit, push and verify the remote result without asking again.
-- A release label alone is not a full-regression trigger. Reuse matching proof
-  in `predeploy`. In `postdeploy` require earlier proof and run only deployed
-  identity, smoke and affected live workflows. Local-only evidence cannot
-  establish production behavior.
-- Report Tests, Runtime, Visual and Confidence for the final candidate under
-  GDL-110 Section 17.3. For completion/readiness questions lead with an
-  unambiguous Yes or No. A Yes requires current proof for the finite declared scope
-  with no open boundaries. It never guarantees zero defects.
+Use [`VERIFY-SCOPE-001`](assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1372-risk-scoped-verification-selection)
+to plan the actual worktree. Select the smallest level that covers what
+can fail. For a local visual correction check [cosmetic eligibility](assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#isolated-cosmetic-changes)
+first. A permission change requires direct access checks. For a changed
+visible action, cover the complete matrix on each affected screen. Exclude
+unrelated screens. UI visibility alone cannot establish server authority.
+Refresh the plan when inputs change and reuse eligible proof.
+Validate the project's export with
+`node scripts/verification-policy.mjs <plan.json>` and check the actual
+commands. Report a missing adapter. Follow [Section 17.3](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#173-verify-once-then-finish-the-authorized-work)
+for authorized Git actions and the Tests, Runtime, Visual and Confidence
+report. Use `VERIFY-CLAIM-001` for readiness and completion questions.
 
 ## Installation
 

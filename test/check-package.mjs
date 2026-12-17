@@ -97,6 +97,7 @@ const localMarkdownFiles = [
   'README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'SECURITY.md',
   ...(await collectFiles(skillRoot)).filter(path => path.endsWith('.md')).map(path => relative(root, resolve(skillRoot, path))),
 ]
+const markdown = new Map()
 for (const markdownPath of localMarkdownFiles) {
   const source = await readFile(resolve(root, markdownPath), 'utf8')
   let fence = null
@@ -106,6 +107,13 @@ for (const markdownPath of localMarkdownFiles) {
     if (marker && fence && marker[0] === fence[0] && marker.length >= fence.length) { fence = null; return false }
     return !fence
   }).join('\n')
+  if (fence) errors.push(`${markdownPath} has an unclosed code fence`)
+  const headings = new Set([...prose.matchAll(/^#{1,6} (.+)$/gmu)].map(([, title]) =>
+    title.toLowerCase().replace(/[^\p{L}\d_ -]/gu, '').replaceAll(' ', '-')))
+  markdown.set(resolve(root, markdownPath), { prose, headings })
+}
+for (const [current, { prose }] of markdown) {
+  const markdownPath = relative(root, current)
   // Extra cells in a Markdown table silently disappear when rendered.
   let columns
   for (const line of prose.split('\n')) {
@@ -117,13 +125,15 @@ for (const markdownPath of localMarkdownFiles) {
     columns ??= count
     if (count !== columns) errors.push(`${markdownPath} table expected ${columns} cells, found ${count}: ${line.slice(0, 70)}`)
   }
-  if (fence) errors.push(`${markdownPath} has an unclosed code fence`)
   for (const match of prose.matchAll(/\]\(([^\s)]+)\)/gu)) {
-    const path = match[1].split('#')[0]
-    if (!path || /^(?:[a-z][a-z\d+.-]*:|\/)/iu.test(path)) continue
-    const target = resolve(dirname(resolve(root, markdownPath)), decodeURIComponent(path))
+    const [path, fragment] = match[1].split('#')
+    if (/^(?:[a-z][a-z\d+.-]*:|\/)/iu.test(path)) continue
+    const target = path ? resolve(dirname(current), decodeURIComponent(path)) : current
     try {
-      await stat(target)
+      if (!markdown.has(target)) await stat(target)
+      else if (fragment && !markdown.get(target).headings.has(decodeURIComponent(fragment))) {
+        errors.push(`${markdownPath} links to a missing heading: ${match[1]}`)
+      }
     }
     catch {
       errors.push(`${markdownPath} has broken local link ${match[1]}`)

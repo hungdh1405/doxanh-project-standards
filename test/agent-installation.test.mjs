@@ -200,3 +200,48 @@ test('an existing Claude sync guard is preserved and blocks both-agent changes',
   }
   finally { await rm(f.sandbox, { recursive: true, force: true }) }
 })
+
+test('downgrades require a named target before project or discovery writes, while older locks still resolve', async () => {
+  const f = await fixture()
+  try {
+    good(f.manage('sync'))
+    const next = await nextRelease(f.sandbox)
+    const target = ['--target', f.project]
+    const project = (command, ...args) => run(skill, 'project-standards.mjs', [command, ...target, ...args])
+    const sync = (...args) => run(skill, 'sync-standards.mjs', [...f.options, ...target, ...args])
+    const lock = () => readFile(resolve(f.project, '.doxanh-project-standards.json'), 'utf8')
+    const discovery = () => Promise.all([f.codex, f.claude].map(home => realpath(resolve(home, 'doxanh'))))
+    const original = await discovery()
+    good(f.manage('sync', [], next))
+    const newer = await discovery()
+    const makeSync = (...args) => spawnSync('make', [
+      '-s', 'skill-sync', 'AGENTS=both', `SKILLS_HOME=${f.codex}`, `CLAUDE_SKILLS_HOME=${f.claude}`, ...args,
+    ], {
+      cwd: root, encoding: 'utf8',
+      env: { ...process.env, ROLLBACK_TO: metadata.version, ROLLBACK_OPTION: `--rollback-to ${metadata.version}` },
+    })
+    assert.match(makeSync().stderr, /downgrade/)
+    assert.deepEqual(await discovery(), newer)
+    assert.notDeepEqual(newer, original)
+    assert.equal(good(f.manage('resolve', target)), original[0])
+    assert.match(f.manage('sync').stderr, /downgrade/)
+    assert.match(sync().stderr, /downgrade/)
+    assert.deepEqual(await discovery(), newer)
+    good(run(next, 'project-standards.mjs', ['update', ...target]))
+    const before = await lock()
+    for (const result of [project('preflight'), project('update'), sync(), sync('--rollback-to', '1.0.0')]) {
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /downgrade|rollback/)
+    }
+    assert.equal(await lock(), before)
+    assert.deepEqual(await discovery(), newer)
+    good(sync('--rollback-to', metadata.version))
+    assert.deepEqual(await discovery(), original)
+    assert.equal(JSON.parse(await lock()).version, metadata.version)
+    good(f.manage('check', target))
+    good(f.manage('sync', [], next))
+    good(makeSync(`ROLLBACK_TO=${metadata.version}`))
+    assert.deepEqual(await discovery(), original)
+  }
+  finally { await rm(f.sandbox, { recursive: true, force: true }) }
+})

@@ -18,8 +18,8 @@ function unique(rows, name) {
   }
   return map
 }
-function pathOK(path) {
-  return text(path) && !path.startsWith('/') && !path.includes('\\')
+export function pathOK(path) {
+  return text(path) && !/^(?:\/|[a-z]:)/iu.test(path) && !path.includes('\\') && !path.includes('\0')
     && !path.split('/').some(part => ['', '.', '..'].includes(part))
 }
 function fields(object, names, label) {
@@ -32,6 +32,37 @@ const viewportKinds = {
   tablet: (width) => width > 430 && width < 1280,
   desktop: (width) => width >= 1280 && width < 1920,
   'wide-desktop': (width) => width >= 1920,
+}
+
+// Sample across the existing matrix. A short landscape case cannot stand in
+// for the tablet composition at the same width.
+const webSamples = [
+  ['phone', 320], ['phone', 375], ['tablet', 768], ['tablet', 1024], ['desktop', 1440],
+]
+
+// Filter the execution list only after the entire registered catalog passed.
+// A small diff cannot establish cosmetic intent. The adapter must inspect it.
+function cosmeticCases(scope, screen, cases) {
+  fields(scope, ['kind', 'reason', 'reference', 'locale'], 'cosmetic change')
+  need(['copy', 'color', 'spacing'].includes(scope.kind), 'cosmetic change requires an isolated presentation fix')
+  const ids = list(scope.case_ids, 'cosmetic case_ids')
+  need(ids.length && new Set(ids).size === ids.length && ids.every(id => cases.has(id)),
+    'cosmetic case_ids must be unique registered cases')
+  const rows = ids.map(id => cases.get(id))
+  need(rows.every(row => row.locale === scope.locale), 'cosmetic cases must show the affected locale')
+  for (const state of screen.states) {
+    need(rows.some(row => row.state === state), `cosmetic cases miss state ${state}`)
+  }
+  for (const theme of ['light', 'dark']) {
+    need(rows.some(row => row.theme === theme), `cosmetic cases miss ${theme}`)
+  }
+  const narrow = Math.min(...[...cases.values()].filter(row => row.viewport.kind === 'phone').map(row => row.viewport.width))
+  need(rows.some(row => row.viewport.kind === 'phone' && row.viewport.width === narrow
+    && row.fixture === 'long-labels-errors'), 'cosmetic cases require long labels/errors on the narrowest phone')
+  need(rows.some(row => row.fixture === 'representative'
+    && row.viewport.kind === (screen.desktop_supported ? 'desktop' : 'phone')),
+  'cosmetic cases require a representative supported layout')
+  return rows
 }
 
 /** The project adapter supplies source-derived ownership, including shared consumers.
@@ -101,6 +132,14 @@ export function planUI(input) {
       need(reached.size, `${path}: presentation source cannot silently opt out of rendered evidence`)
     }
   }
+  if (ui.cosmetic !== undefined) {
+    const path = ui.cosmetic?.path
+    need(input.mode === 'changed' && !input.release && !input.review_paths.length
+      && input.changed_paths.length === 1 && input.changed_paths[0] === path
+      && selected.size === 1 && paths.get(path)?.screens.length === 1
+      && paths.get(path).consumers.length === 0,
+    'cosmetic selection requires one changed source directly owned by one screen, without shared consumers, reviews or release')
+  }
   const result = [...selected].sort().map(id => {
     const screen = screens.get(id)
     fields(screen, ['route', 'actor', 'task', 'width_strategy', 'hierarchy', 'primary_action'], id)
@@ -160,6 +199,11 @@ export function planUI(input) {
         }
       }
     }
+    if (screen.platform === 'web') {
+      const missing = webSamples.filter(([kind, width]) =>
+        !rows.some(({ viewport }) => viewport.kind === kind && viewport.width === width))
+      need(!missing.length, `${id}: missing web samples: ${missing.map(pair => pair.join('/')).join(', ')}`)
+    }
     const checks = list(screen.checks, `${id}.checks`)
     need(checks.length && checks.every(text) && new Set(checks).size === checks.length, `${id}: checks required`)
     const exceptions = unique(screen.exceptions, `${id}.exceptions`)
@@ -170,7 +214,12 @@ export function planUI(input) {
       need(['field-width', 'content-width', 'touch-target'].includes(exception.criterion), `${id}: exception cannot waive review or evidence`)
       need(exception.criterion === 'field-width' ? controls.has(exception.target) : exception.target === 'screen', `${id}: unknown exception target`)
     }
-    return { ...screen, rules: [...UI_RULES], contract_digest: digest(screen) }
+    const contract = { ...screen, rules: [...UI_RULES], contract_digest: digest(screen) }
+    if (ui.cosmetic) {
+      contract.cases = cosmeticCases(ui.cosmetic, screen, cases)
+      contract.contract_digest = digest([screen, ui.cosmetic])
+    }
+    return contract
   })
   return { screens: result, rules: result.length ? [...UI_RULES] : [], checks: [...new Set(result.flatMap(row => row.checks))] }
 }
@@ -281,10 +330,10 @@ export async function verifyUI(input, artifactRoot) {
         }
         const unmet = measuredCriteria.filter(key => measurements[key] !== true)
         need(!unmet.length, `missing or failed measurements: ${unmet.join(', ')}`)
-        if (['phone', 'phone-landscape', 'tablet'].includes(scenario.viewport.kind)) {
-          need(Number.isFinite(measurements.min_touch_target) && (measurements.min_touch_target >= (screen.platform === 'native' ? 48 : 44)
-            || except('touch-target', 'screen')), 'touch-target below minimum')
-        }
+        const size = measurements.min_touch_target
+        const minimum = screen.platform === 'native' ? 48 : 44
+        need(Number.isFinite(size) && size > 0 && (size >= minimum || except('touch-target', 'screen')),
+          `touch-target must be measurable and at least ${minimum} without an approved alternative`)
         const review = row.visual_review
         fields(review, ['reviewer', 'reviewer_kind', 'reviewed_at', 'notes'], 'visual review')
         need(['human', 'agent'].includes(review.reviewer_kind) && Number.isFinite(Date.parse(review.reviewed_at)), 'named visual reviewer required')
