@@ -9,7 +9,7 @@
     "sha256": "d264df84fef802739cd91560b85abdc6ef351e9c243e5feee191b4d030bfa837",
     "bytes": 701432,
     "lines": 11853,
-    "meaning": "Unreleased changes cover file storage, offline recovery, UI, localization, date handling and verification. Reviewed against 6.8.0 on 2026-12-28."
+    "meaning": "Doxanh 7.0.0 covers file storage, offline recovery, UI, localization, date handling and verification. Reviewed against 6.8.0 on 2026-12-28."
   },
   "profiles": {
     "required": [

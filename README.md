@@ -3,8 +3,8 @@
 The workflow is called the **Doxanh skill**. Invoke it with `$doxanh` in Codex, `/doxanh`
 in Claude Code, or “use the doxanh skill” in any adopted project.
 
-The current package version is **6.8.0**. See [unreleased changes](CHANGELOG.md#unreleased)
-for work in progress. The copy-paste bootstrap stays pinned to
+The current package version is **7.0.0**. Review the [adoption notes](#adopting-700)
+before upgrading. The copy-paste bootstrap stays pinned to
 `v6.0.1` until a newer tag is approved. Existing consumer locks stay in place
 until you explicitly update them.
 
@@ -444,7 +444,7 @@ runner with isolated recording commands before using it for delivery.
    earlier checks are reusable, then verify deployed identity, live smoke
    and affected live workflows against the deployment.
 
-### Unreleased adoption notes
+### Adopting 7.0.0
 
 #### Localization and native behavior
 

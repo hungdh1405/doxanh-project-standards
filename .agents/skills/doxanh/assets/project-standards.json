@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "name": "doxanh-project-standards",
-  "version": "6.8.0",
+  "version": "7.0.0",
   "skill_name": "doxanh",
   "repository": "https://github.com/hungdh1405/doxanh-project-standards",
-  "project_template_sha256": "8b6a6691806c7a4f4513225f13a6b6cfdc0dae4e24563f1e0d7b8a6c5275a2ab",
+  "project_template_sha256": "e84004a87072e2331eb7cdc283a6d8356edbc2b61e5cbb646ef83e4904e1bd98",
   "skill_contract_sha256": "18e68ccd9e126fb3668d45e18c08c6e681c9576d8d499359c76bd5e183703ee7"
 }
