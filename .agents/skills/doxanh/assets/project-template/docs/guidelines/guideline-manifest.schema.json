@@ -189,7 +189,9 @@
             "rule_id",
             "implementation_details_forbidden",
             "policy_narration_forbidden_by_default",
+            "unfamiliar_task_guidance",
             "complete_rendered_copy_review",
+            "visible_label_in_accessible_name",
             "examples_omitted_by_default",
             "fixture_content_forbidden",
             "canonical_actor_scope_vocabulary",
@@ -200,7 +202,9 @@
             "rule_id": { "const": "UI-COPY-001" },
             "implementation_details_forbidden": { "const": true },
             "policy_narration_forbidden_by_default": { "const": true },
+            "unfamiliar_task_guidance": { "const": "short-explanation" },
             "complete_rendered_copy_review": { "const": true },
+            "visible_label_in_accessible_name": { "const": true },
             "examples_omitted_by_default": { "const": true },
             "fixture_content_forbidden": { "const": true },
             "canonical_actor_scope_vocabulary": { "const": true },
@@ -238,6 +242,7 @@
             "source_order",
             "phone_visual_order",
             "desktop_primary_position",
+            "constrained_desktop_layout",
             "shared_phone_reversal_required",
             "page_local_reversal_forbidden",
             "long_single_task_form"
@@ -247,6 +252,7 @@
             "source_order": { "const": "safe-dismissal-secondary-primary" },
             "phone_visual_order": { "const": "primary-secondary-safe-dismissal" },
             "desktop_primary_position": { "const": "logical-inline-end" },
+            "constrained_desktop_layout": { "const": "stack-in-source-order" },
             "shared_phone_reversal_required": { "const": true },
             "page_local_reversal_forbidden": { "const": true },
             "long_single_task_form": { "const": "continuous-when-splitting-harms-task" }
@@ -325,6 +331,7 @@
             "rule_ids",
             "default_state_visibility",
             "first_phone_viewport",
+            "pagination_visibility",
             "scoped_navigation",
             "realtime_recovery",
             "subscription_authorization_matrix_required"
@@ -344,6 +351,7 @@
             },
             "default_state_visibility": { "const": "exceptions-first" },
             "first_phone_viewport": { "const": "primary-task-first" },
+            "pagination_visibility": { "const": "when-navigation-available" },
             "scoped_navigation": { "const": "persistent-and-explicit" },
             "realtime_recovery": { "const": "reconnect-reauthorize-resubscribe-refetch" },
             "subscription_authorization_matrix_required": { "const": true }

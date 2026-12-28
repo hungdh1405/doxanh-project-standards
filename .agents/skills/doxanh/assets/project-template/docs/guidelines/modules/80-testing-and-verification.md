@@ -32,6 +32,39 @@ backend or claiming to verify an external service's internal persistence.
 | Performance | Core flows, query plans, load, queue throughput, conditional realtime connection/fanout/reconnect load, image behavior, bundle analysis, and Web Vitals. |
 | Recovery | Backup restore, failed migration, worker/gateway restart, retry/idempotency, cache loss, reconnect/refetch, and dependency outage drills. |
 
+#### Counting business commands
+
+On every active client, prove that invalid input or cancellation before
+confirmation leaves business data unchanged, sends no mutation request and
+queues no command. Confirmation starts one authorized business command.
+For a device-only change verify one local commit and readback. Count one
+request for a single-step HTTP mutation. For uploads count intent, transfer,
+finalization and readback separately. For approved offline writes prove one
+pending command survives restart. Count retries separately and verify one
+durable effect after double activation or a lost response. A readback is
+never a second mutation.
+
+When foreground tracking changes, trace one confirmed save through any
+session refresh and retry. Check one continuous loading lease, one final
+500 ms hold and no leaked count. For a queued save, release the foreground
+lease at local completion and verify delivery runs in the background.
+
+#### Localization and date checks
+
+Check shipping catalogs before fallback for key parity, placeholder names
+and types, and locale-specific plural rules. Exercise a missing translation
+and the approved recovery. Render the affected output with zero, one and
+multiple items where applicable. Reject raw keys or unresolved placeholders.
+
+For date changes, use common Section 10.1 fixtures in each affected
+platform's runner. Vary the host and business zones independently. Exercise
+picker and typed input where supported. Inspect submitted values and readback.
+Preserve a valid business time even if the device would skip that hour.
+Reject impossible dates such as February 30. Check unchanged date-only
+and time-only fields, an instant crossing midnight, 12/24-hour presets,
+month versus minute, invalid zones and formats, and localized failure
+without exposing raw values.
+
 #### 13.1.1 Evaluating source-grounded AI features
 
 Use `AI-GROUNDING-001` for retrieval, extraction or generation that must
@@ -104,12 +137,14 @@ an agent evaluation suite.
 - Keep tests deterministic: inject or freeze clock, random, UUID, locale, and
   timezone inputs when behavior depends on them. Do not use arbitrary real-time
   sleeps to wait for a condition.
-- Date/time tests must include UTC-to-effective-zone conversion across a date
-  boundary, 24-hour and 12-hour presets, month/minute token regression,
-  invalid IANA zone and format denial, date-only non-conversion, system/scope
-  precedence, SSR hydration equality, authorized setting changes with activity
-  evidence, DST gap/overlap cases for any supported DST zone, and localized
-  formatter-failure behavior that never reveals a raw temporal value.
+- Run Section 13.1 date fixtures through the actual Section 7.9 parser and
+  formatter. On web, check limits, clearing and matching locale, values
+  and labels through SSR and hydration.
+- On the API, prove scope precedence, authorized setting changes with
+  activity evidence, and UTC readback of accepted local input. For supported
+  DST zones test a skipped hour and a repeated hour. Catch normalization
+  to another time or silent offset selection. Check that adjacent report
+  ranges count each record once, including on 23- and 25-hour days.
 - Mock at external boundaries, not the unit under test.
 - Prefer factories and fixtures over large snapshots.
 - Use fake timers only when time behavior is the subject of the test; advance
@@ -134,10 +169,9 @@ browser-automation runner for web and black-box HTTP API test client. An API-onl
 service uses its request fixture without installing browser binaries or axe;
 only an active web profile needs browser and accessibility projects. Do not add
 Cypress, Selenium, Puppeteer, or another overlapping end-to-end runner without
-an ADR that replaces this contract. Use the latest mutually compatible stable
-`@playwright/test` and `@axe-core/playwright` versions selected under Section
-3.8, commit `playwright.config.ts`, and install the pinned Playwright browser
-binaries in CI.
+an ADR that replaces this contract. Select `@playwright/test` under Section
+3.8 and commit `playwright.config.ts`. Only web projects add compatible
+`@axe-core/playwright` and install the pinned browsers in CI.
 
 Before authoring or restructuring automation, follow Section 17.1's Playwright
 skill discovery and installation guidance. Read the official best-practices
@@ -195,8 +229,8 @@ the affected boundary.
 - Use Playwright locators, auto-waiting, and web-first assertions. Arbitrary
   `waitForTimeout`, sleep, polling loops without a bounded domain condition,
   and force-clicking around product defects are prohibited.
-- A release-gate workflow must use the real application API, PostgreSQL, and
-  required Redis roles. Network interception or route mocking is allowed only
+- A release-gate workflow uses the real application API and its owned stores
+  and services. Network interception or route mocking is allowed only
   in a separately named client-fallback/provider-edge suite; it cannot satisfy
   end-to-end, persistence, permission, tenant, queue, or realtime proof.
 - Third-party systems not owned by the project may use a contract-faithful
@@ -209,13 +243,7 @@ the affected boundary.
   through an approved test helper or public/read API, the resulting database
   fact, activity record, job/outbox/event, or downstream state required by the
   workflow.
-- Every create, update, and delete workflow proves both branches: cancel sends
-  no mutation request and confirm executes one authorized business command.
-  Verify exactly one mutation request for a single-request command. For a
-  multi-step protocol, count each documented step separately, including
-  intent, transfer, finalization and readback where applicable. Prove one
-  durable effect, no duplicate on double activation, and the actual recovery
-  after a lost response. A readback is never a second mutation.
+- Apply Section 13.1 command counts to every create, update and delete.
 - Every important rendered action is exercised at least once in its allowed
   state and, where applicable, its disabled/denied state. Assert the exact
   destination, request count, visible state, focus behavior, and durable effect;
@@ -337,9 +365,19 @@ those registered boundaries require it.
 ### 13.4 Database and queue tests
 
 Use the actual engine for each owned store. For native databases, verify
-platform schema, migration, interruption and recovery under Sections 4.9 and
-9.8. The following PostgreSQL, Redis and queue cases apply only to the
-corresponding owned services.
+the platform schema, migration with existing data, interruption and recovery
+under Sections 4.9 and 9.7–9.8. Exercise only supported modes. Reopen the
+store after process death, failed upgrades and account changes. Prove pending
+work survives cache eviction and cannot cross accounts. For queued writes,
+lose the response after commit, edit the same record again and restart.
+Prove the first command retains its ID and payload and takes effect once.
+The second edit survives as a separate draft. Check reconciliation, revision
+validation and fresh confirmation before the next submission. Include denial,
+conflict and expired retry protection.
+
+#### Server databases and queues
+
+Apply these cases only to the corresponding owned services.
 
 - Run integration tests against real PostgreSQL and Redis services.
 - Apply migrations from empty and production-like states.
@@ -382,8 +420,8 @@ corresponding owned services.
   builder for stable output, allowed characters, colon rejection, bounded
   length, hash behavior, tenant separation, job-name separation, and collision
   fixtures.
-- Verify a duplicate custom `jobId` is suppressed while the original job
-  exists, then prove removal/retention permits reuse and durable PostgreSQL
+- Verify a retained job suppresses duplicates, including after failure,
+  while distinct required revisions still run. After removal, prove durable
   idempotency still prevents a duplicate business effect.
 - Verify each selected deduplication mode, TTL, replacement rule, tenant scope,
   telemetry event, and restricted manual-removal path.
@@ -416,7 +454,7 @@ Flutter-specific cases apply only when that client consumes the transport.
   warning/error semantics
 - use real dedicated Redis in integration tests to prove delivery between at
   least two gateway replicas, while separately proving Pub/Sub interruption is
-  recovered through reconnect/resubscribe/refetch
+  recovered even when sockets stay connected and no later event arrives
 - test duplicate, stale, out-of-order, missing-revision, offline, background,
   server-draining, expired-session, app-version, and protocol-version behavior
   in each active supported client
@@ -453,7 +491,8 @@ Review levels:
 - `Visual`: appearance only
 - `Interaction`: behavior verified on the target platform
 - `Data`: saved state verified
-- `End-to-end`: continuous UI → server → DB/queue → downstream proof
+- `End-to-end`: continuous UI through the actual result and readback,
+  including server, database, queue and downstream effects where applicable
 - `Not tested`: in scope, reason and follow-up required
 
 Do not combine screenshots from unrelated scenarios and describe them as one
@@ -489,8 +528,13 @@ these machine-readable fields:
 
 - `paths`: unique project-relative `path`, `reason`, direct `screens` IDs and
   `consumers` paths. The guard follows shared consumers transitively, deduplicates
-  screens and rejects missing edges. It cannot infer arbitrary imports: source
-  discovery/reconciliation is an explicitly tested project-adapter obligation.
+  screens and rejects missing edges. For projects with web screens, Nuxt
+  catalogs under `i18n/locales/` must reach web evidence. Each affected
+  Flutter view, page, screen, widget, app shell and UI ARB catalog must
+  reach a native screen, even when
+  a sibling consumer already does. Test adapter discovery with a shared widget,
+  a localized ARB and a non-UI Dart repository. The adapter must reconcile
+  actual imports and custom paths beyond the guard's conventional paths.
 - `screens`: stable `id`, `route`, `actor`, `task`, `platform` (`web` or
   `native`), `desktop_supported`, `primary_action`, `width_strategy`, `hierarchy`,
   and `supporting_regions` with `id`, `purpose`, `sizing`. Use an explicit
@@ -537,29 +581,35 @@ these machine-readable fields:
   kind. Web requires `phone` (320–430 CSS pixels), `desktop` (1280–1919) and
   `wide-desktop` (1920 or wider). Across those cases include phone widths
   **320 and 375** and desktop **1440**. Include `tablet` (431–1279) at
-  **768 and 1024** at least once each. Distribute exact widths across the
+  **768 and 1024** at least once each with a short edge greater than 430
+  CSS pixels for both samples. Distribute exact widths across the
   fixtures and themes. For example, use 320 for long errors, 375 for typical
   content, 390 for maximum values and two targeted tablet cases. This covers
   the minimum in 20 cases per selected web screen. Add affected states and
   layout transitions by risk, without multiplying every combination.
-- Native uses logical pixels, the phone matrix and, only for supported
-  desktop surfaces, desktop and wide-desktop matrices. Follow Section 9 for
-  supported orientations and adaptive windows. Web sample widths do not
-  apply. On either platform, `phone-landscape` is wider than tall with a
-  320–430 short edge. It supplements the required cases.
+- Native `phone` cases require portrait dimensions (height greater than
+  width). Cover at least two distinct widths (320–430 logical pixels)
+  across the six required phone examples. Distribute compact and
+  large widths across fixtures and themes. Only supported native desktop
+  surfaces require desktop and wide-desktop matrices. On either platform,
+  `phone-landscape` is wider than tall with a 320–430 short edge. It
+  supplements the required cases.
 - The complete catalog above remains mandatory. For the L1 exception below,
   filter execution only after validating that catalog.
 - `checks`: registered rendered-test command IDs. The guard selects these
   automatically alongside existing per-path checks, never an unrelated full
   suite. Web checks must declare their actual browser runs; native checks use
   their native harness and declare no browser runs, including in nested
-  wrappers. The adapter verifies the actual runner. `rules` in the returned plan feed the module-reading
-  planner; `--ui` also selects those invariant owners without hand-picked IDs.
+  wrappers. The adapter verifies the actual runner. The verification plan's
+  `ui.checks` lists the selected rendered commands and their nested children.
+  Use the returned `rules` or `--ui` to read the owning modules.
 - `exceptions`: narrowly scoped `id`, `case_id`, `criterion`, `target`,
   `reason`, `approval`, `status: approved`, `reviewer`, `contract_ref` and
-  `alternative`. Preserve approved project decisions. Only explicit field-width, content-width or
-  touch-target alternatives can override those measurements. No exception
-  waives current evidence, visual review, readable meaning or authorization.
+  `alternative`. Only explicit field-width, content-width or touch-target
+  alternatives can override those measurements. A `touch-target` exception
+  also requires a finite positive numeric `min_touch_target` in platform
+  units. Allow at most one per screen case. No exception waives current
+  evidence, visual review, readable meaning or authorization.
 
 ##### Isolated cosmetic changes
 
@@ -610,8 +660,10 @@ The measurement JSON uses schema version `1` and includes actual
 `focus_order_correct`, `actions_order_correct` and `no_overlap`.
 Collect actual results independently of the budgets. On every viewport,
 report the smallest usable target dimension across both axes after clipping
-(44 CSS pixels on web, 48 logical pixels on native). An approved alternative
-can change the minimum for its exact case. Missing or zero measurements fail.
+(44 CSS pixels on web, 48 logical pixels on native). Apply a different
+minimum only when the case cites that exact approval ID in
+`applied_exceptions`. For an approved minimum of 36, a measurement of 36
+passes and 35 fails. Missing or zero measurements always fail.
 
 Exercise the real controls. Check local clipping and obstruction against
 the actual parent, scroll area and fixed layers. A nominal button box or zero
@@ -623,6 +675,29 @@ validation error with long copy, follow focus and correct it with the
 on-screen keyboard open on supported touch targets. Check that the draft,
 message and next action remain reachable. A resized browser is a layout
 probe only. Report untested device or keyboard behavior as unverified.
+
+For adaptive changes, resize the running screen across the affected
+transition and rotate where supported. Start with a task in progress,
+such as editing a field on the second tab. Verify that authorized drafts,
+filters, focus and scroll position survive. Record the interaction in the
+screen review matrix. Separate captures alone cannot demonstrate continuity.
+
+For affected controls, test the relevant paths by touch and keyboard.
+Check that a row's selection, menu and icon actions reach only their named
+targets. Verify tooltip and spoken context, menu dismissal and focus return
+after Cancel. Exercise direct entry, Back, a reordered or revoked tab and
+delayed panel loading. Confirm that hidden items, badges and panels reveal
+no restricted information. Use the existing state cases and rendered checks.
+
+On affected Flutter forms, exercise visible and system Back, supported
+gestures and tab changes with a draft and during a save. Check that Cancel
+keeps the edits, a clean exit needs no warning and a pending save cannot
+be submitted twice. Verify the blocker also covers open root dialogs.
+
+For locale switching, change language with a draft and a validation error
+visible. Check the picker, dates, numbers, labels, errors and spoken names
+update together. Keep the selected calendar values, business zone and
+submission unchanged. Check preference restoration and account changes.
 
 When the screen declares `format_examples`, the measurement artifact for
 each case must include its own `format_examples` array. Collect one row per
@@ -660,20 +735,25 @@ Reject a layout that buries the task under redundant panels or crowds
 labels, values or controls to save space. Only the final candidate's
 artifacts count toward completion.
 
-For `copy_relevance`, inspect the actual text and accessible output together.
-Check empty, focused, typed, invalid and recovery states where applicable.
-Reject unnecessary examples, sample values presented as facts, duplicate
-instructions, repeated feedback and leaked technical wording. Keep useful
-constraints and safety consequences visible. In the existing notes, name
-the affected surface and justify any format example. Include a narrow phone
-with the keyboard open when field help changes. Source checks can detect
-known fixture imports, unresolved keys and repeated components. A word list
-cannot decide whether guidance belongs on the screen.
+For `copy_relevance` and `action_meaning`, use the questions in Section 17
+and compare visible labels with computed accessible names or native semantics.
+Check a familiar action and an unfamiliar decision when both are affected.
+Keep useful guidance, constraints and consequences visible. Reject duplicate
+instructions, invented values and leaked technical wording. Check empty,
+focused, typed, invalid and corrected states. On submit, verify focus reaches
+the first invalid field and its correction is announced once. Check long
+translations with enlarged text and the keyboard open on a narrow phone.
+Record the affected surface and justify any format example in the existing
+notes. Source checks can detect unresolved keys and fixture imports. A word
+list cannot judge whether a sentence helps the reader.
 
 For collection, workspace-navigation, and realtime surfaces, the named review
 also verifies these applicable acceptance points through the existing
 `hierarchy`, `copy_relevance`, `action_meaning`, and `grouping` criteria:
 
+- pagination reflects actual navigation. Check zero, single-page, multiple-page
+  and cursor results. Verify the summary, recovery action and visible focus
+  after navigation or filtering
 - default/healthy states stay implicit when they do not change meaning or
   action, while exception states remain understandable without color
 - the first phone viewport exposes the primary task after required scope and
@@ -709,8 +789,17 @@ reviewer supply that proof. This does not select unrelated application flows.
 
 Run `node <locked-skill>/scripts/verification-policy.mjs <plan.json>
 --ui-complete <artifact-directory>` during `verification:check` and the UI
-completion aggregate, after automated checks and visual review. Planning may
-show pending evidence so work can proceed; completion exits nonzero for missing,
+completion aggregate, after automated checks and visual review. Export the
+current command results in `evidence` and the inspected cases in `ui.evidence`.
+Remove the earlier dispatch request (`requested_checks`) from this export.
+For each selected screen require current passing proof for its rendered
+commands, nested commands and prerequisites under Section 13.7.2. Exclude
+unrelated checks. Before deployment, exclude future postdeployment commands.
+Each screen still needs at least one rendered check that can run in this phase
+or earlier. A future check alone cannot prove a screen ready now.
+A newer failure invalidates an earlier pass even if the captures still match.
+
+Planning may show pending evidence. Completion exits nonzero for missing,
 failed, pending, stale, malformed or mismatched evidence, missing artifacts,
 symlinks/hash drift, geometry outside approved budgets or failed visual criteria.
 Zero overflow, approved components, screenshots or successful automation alone
@@ -749,7 +838,7 @@ shared documentation, planning, freshness, and release obligations.
 | `test:e2e` | Complete desktop-Chromium functional profile plus focused Firefox, WebKit, Mobile Chrome, and Mobile Safari UI/UX profiles. |
 | `test:a11y` | Playwright plus `@axe-core/playwright` automated accessibility suite. |
 | `deps:check` | Validate the Section 3.8 approved-dependency registry, selected lockfile, deprecated/forbidden/duplicate-concern packages, license/security policy, and unused direct dependencies. |
-| `i18n:check` | Validate locale catalogs, supported/default locale policy, missing/extra keys, placeholder parity, and project-specific locale-source contracts. |
+| `i18n:check` | Check supported and default locale policy and locale sources. Apply Section 13.1 catalog checks before fallback can mask missing or extra keys. |
 | `standards:check` | Enforce stack exclusivity, layer/import boundaries, forbidden client/server crossings, temporal-presentation boundary/raw-fallback rules, Tailwind application allowlist, generated-code drift, focused-test/TODO exception format, and other machine-checkable project rules. |
 | `docs:check` | Aggregate applicable documentation checks under Section 4.15. Declare its children and select individual checks for narrower work. |
 | `docs:book:generate` | Idempotently create missing skeletons and update marked manifest-derived regions. |
@@ -844,7 +933,7 @@ UI IDs express shared user outcomes with platform-specific realizations. The
 web details in the table use Sections 8 and 7.9; native rows use GDL-053's
 widgets, logical-pixel targets, focus/semantics, temporal adapter and Flutter
 evidence. Do not apply CSS pixels, shadcn-vue components, browser runners or
-Day.js format strings as native implementation requirements. API-only services
+web format strings as native implementation requirements. API-only services
 mark UI rules N/A rather than generating a screen to satisfy them.
 
 | Rule ID | Required contract |
@@ -852,17 +941,18 @@ mark UI rules N/A rather than generating a screen to satisfy them.
 | `AGENT-DECISION-001` | For new high-level decisions, review the applicable comparison, recommendation and user approval under Section 17. Use the existing proposal and decision as manual evidence. |
 | `DOC-BOOK-001` | Manifest-driven complete project book, canonical ownership and vocabulary, chapter metadata/navigation, minimum-content contracts, cross-document links, stable traceability, and executable integrity checks. Stateful workflows document every state and transition rather than expanding only one exceptional state. |
 | `DATA-DOC-001` | Human-readable database contract reconciled with the canonical schema: complete table catalog; DATA/scope/lifecycle/TX/QRY/MIG coverage; per-table what/why/when/how, full field dictionaries, relationships, constraints, indexes, lifecycle, examples, and evidence; every current table and column checked against source. |
+| `NATIVE-STORAGE-001` | For Flutter device storage, select the smallest store for the approved behavior under Section 9.7. Check isolation, persistence, migration and recovery where applicable under Sections 9.8 and 13.4. |
 | `UI-VISUAL-001` | Default approved component system, semantic tokens, light/dark/system themes, layout-only utility CSS, icon/image rules, and no page-local visual system. |
 | `UI-DENSITY-001` | Compact readable visual density, natural-width desktop actions, deliberate mobile width, at least 44×44 CSS-pixel web targets at every width, and at least 8 CSS pixels between adjacent targets where accidental activation is possible. |
 | `UI-AUDIENCE-001` | Correct audience/surface and server-authorized actor/scope/capability/state projection for records, fields, actions, options, facets, suggestions, counts, summaries, existence signals, links, exports, and drill-downs; bounded cross-boundary accountability with identity redaction; shared components never become authorization boundaries. |
-| `UI-ACTION-001` | Every important rendered action and overlay close path has a real outcome and interaction proof; form/overlay footers use the shared action-only composition, preserve safe source/DOM/keyboard order, place the primary visually above Cancel on phones and at the logical inline end on desktop under Section 8.11.2; actionable feedback uses the content-led icon/body plus separate responsive action-only composition from Section 8.11.3. |
-| `UI-COPY-001` | User-task copy, glossary-owned canonical actor/scope/entity/state/action vocabulary across every surface and locale, registered presentation of technical keys, effective-value wording, and no competing synonyms, raw/humanized keys, implementation details, policy narration, internal rationale, developer instructions, or dummy content on any released surface. |
-| `UI-CONTROL-001` | Choice controls follow Section 8.12: `Select` is limited to at most nine short, bounded, easily scanned choices; ten or more choices, remote catalogs, or name/code lookup use the searchable default `Combobox` with loading, empty, disabled, clear, keyboard, touch, component, and rendered workflow proof. |
+| `UI-ACTION-001` | Prove the outcome of each important action and dismissal. Check safe keyboard order, phone priority, inline-end placement where space permits and stacking in narrow containers under Section 8.11.2. Verify actionable feedback under Section 8.11.3. |
+| `UI-COPY-001` | Apply Section 4.7 to visible and accessible text, canonical actor and product terms, guidance for unfamiliar tasks, verified outcomes and safe recovery in every affected locale. |
+| `UI-CONTROL-001` | Exercise the controls selected under Sections 4.8, 8.12 and 9.6. Check input fidelity, read-only and disabled states, draft versus saved changes, and icon actions. For choices test the nine-to-ten boundary, remote and name/code lookup, loading, no matches, disabled options, clearing, keyboard and touch. |
 | `UI-COLLECTION-001` | Search/group/filter/sort/pagination, stable item anatomy, exceptions-first state presentation, restoration, and uneven-data proof for growing collections. |
-| `UI-RESP-001` | Phone-first continuous reflow with the primary task budgeted into the first phone viewport, bounded scroll ownership, persistent scope-aware workspace navigation, theme, zoom, keyboard, touch, and required viewport evidence. |
+| `UI-RESP-001` | Phone-first continuous reflow with the primary task in the first phone viewport, bounded scroll ownership, persistent scope-aware navigation, menu and tab transitions, theme, zoom, keyboard, touch and viewport evidence under Section 13.6.1. |
 | `UI-STATE-001` | Loading, empty, populated, denied, expired, conflict, unexpected-failure, destructive, pending, and recovery states are designed and exercised where applicable. |
 | `UI-ACCESS-001` | WCAG 2.2 AA semantics, names, focus, keyboard, reflow, contrast, live regions, touch, reduced motion, component evidence, and rendered accessibility evidence. |
-| `TIME-PRESENTATION-001` | UTC instant storage/transport, canonical local mutation values, server-authoritative scope/system IANA resolution, one shared client presentation context and formatter, no browser-local formatting or raw display fallback, localized invalid state, and executable source/component/API evidence. |
+| `TIME-PRESENTATION-001` | Verify Section 10.1 local fields, UTC instants, authoritative zones and localized display using Section 13.1 fixtures. Enforce one formatter per client and reject implicit host-zone conversion and raw display fallback under Sections 7.9 and 9.6.2. |
 | `DATA-CONCURRENCY-001` | Scoped revision predicate, handled stale result, winning-only effects, UI recovery, and independent-client race proof. |
 | `DATA-REFERENCE-001` | Referenced-record lifecycle analysis, explicit move/preserve/block/cascade classification, authoritative preflight, valid replacement resolution, concise no-suitable-target recovery guidance without an invented fallback, atomic revalidation and mutation, preserved history, winning-only effects, and rendered recovery proof. |
 | `PRODUCT-COPY-001` | Check the approved facts, terminology, actual outcome, audience and recovery across affected languages and channels under Section 4.7. Inspect generated outputs with controlled data. |
@@ -1124,7 +1214,7 @@ Do not hand-pick changed paths or invent a passing evidence record. Export:
 | `checks[].browser_runs` | Required array for every command, including aggregates; `[]` when no browser runs. Each row names `project`, `engine` (`chromium`, `firefox`, `webkit`) and `coverage` (`functional`, `ui-ux`). Expand real wrapper/config behavior; do not infer coverage from a suite name or omit hidden child runs. Browser checks use `kind: runtime`. |
 | `browser_policy` | Required when the catalog has browser runs: `functional_project` names the one Chrome/Chromium functional project. Optional `additional_functional` rows name `project`, `trigger` (`explicit-request`, `browser-specific-risk`, `observed-browser-failure`), concrete `reason`, and exact `checks` IDs. A full-regression trigger alone cannot duplicate functional tests across browsers. |
 | `bindings` | Complete maintained `content` fingerprint and relevant toolchain/configuration/fixture `context` fingerprint. Candidate evidence also binds `revision`, immutable `image`, `environment`; deployment evidence also binds the deployment identity in `deployment`. The legacy `image` field is the deployable artifact digest: container image for a container service, signed package for native distribution. It never requires a native app to build Docker. Never store secret values. |
-| `evidence` | Trusted runner records with `check`, `check_digest` from the plan, `status`, and `bindings`. Only `passed` evidence with every required matching binding is reusable; failures, retries-only, missing or stale proof run again only if selected. |
+| `evidence` | Trusted runner records in completion order with `check`, `check_digest` from the plan, `status` and `bindings`. Reuse only the latest matching pass after all current prerequisites passed. A full release requires the candidate revision on every check. |
 | `requested_checks`, `dispatch_phase` | Optional exact proposed dispatch IDs; the guard rejects unrelated commands, omitted missing evidence, or rerunning reusable proof. If supplied, `dispatch_phase` restricts dispatch to `verify`, `predeploy` (including `verify`), or `postdeploy`; otherwise it checks the complete planned command list. The runner records real results and enforces release phase preconditions. |
 | `full_regression` | Only in `full` mode: one of the registered objective `trigger` codes and a concrete `reason` linking the request/impact evidence. |
 | `release` | Required for release: `base`, `candidate`, `environment`, `diff_digest`, and `baseline` entries by phase. |
@@ -1146,8 +1236,11 @@ and context can reuse the latest passing evidence from a different complete
 tree. The trusted runner retains the original whole-tree identity. Include
 all non-file inputs in context. If dynamic imports, new files, deletions,
 renames, environment or tool versions cannot be reconciled, omit the hashes
-and require current whole-tree proof. Never use this optimization to skip
-required live observations.
+and require current whole-tree proof. Switching between whole-tree and
+per-input checks cannot revive an older pass. A later non-pass for the same
+check and context on the current or original evidence tree invalidates that
+pass. Require a fresh matching pass and rerun affected dependents in order.
+Never use this optimization to skip required live observations.
 
 Missing hashes, prerequisites on the check, aggregates, browser checks,
 rendered cases, release and full plans retain whole-tree binding. UI checks
@@ -1182,7 +1275,8 @@ include an earlier-phase command. List the actual top-level commands in
 `requested_checks`. The guard expands each wrapper recursively. Each missing
 check must run exactly once in its phase. List commands and wrapper children
 in execution order. A pending prerequisite must precede its dependent check,
-including inside nested wrappers. Independent checks can run in either order.
+including inside nested wrappers. A check that depends on a wrapper also
+depends on its children. Independent checks can run in either order.
 Bind any consumed build output to its digest in the dependent check's context.
 Split a wrapper if it would execute
 a reusable child, cross a phase boundary or overlap another command. Register
@@ -1217,6 +1311,8 @@ Fixture requirements for package releases and each consuming adapter:
 - unknown paths, missing commands and dependency cycles fail before execution
 - identical content/context after commit reuses passing content-bound evidence;
   changed source, commands or relevant environment invalidate affected proof
+- failed or superseded prerequisites invalidate downstream proof until it
+  passes again in order. A full release rejects another revision's results
 - release adds the pre/post baseline and affected slices, not full regression;
   another target or deployment cannot reuse live evidence
 - release dispatch requires an explicit phase; postdeployment fails when
@@ -1302,9 +1398,9 @@ must not override a rejected machine claim.
   unresolved required configuration.
 - Test `make help`, `doctor`, `config`, and `setup` from a clean clone in a
   disposable environment representative of supported development hosts.
-- Prove the application can hot reload, migrate, seed, process a job when
-  active, exchange a cross-replica realtime event when active, and reach healthy
-  state using service-name DNS.
+- Verify hot reload and service health via service-name DNS. Exercise owned
+  migrations, seeds and jobs when active. Cross-replica WebSocket delivery
+  applies only to owned gateways. Use Section 13.5 for SSE.
 - Prove `stop`, `start`, `rebuild`, and `down` preserve PostgreSQL, queue, and
   local upload volumes.
 - Prove `destroy` and `reset-db` fail without exact confirmation, affect only

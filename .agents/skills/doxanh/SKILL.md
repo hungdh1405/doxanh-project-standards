@@ -11,9 +11,11 @@ description: Use for UI/UX, product wording and log reviews, debugging, implemen
    work and identify the authorized scope under GDL-110 before any edit.
    Keep reviews and requests without a concrete scope read-only. Preserve
    existing Git permissions and never infer external authority from edits.
-2. Locate the owning project root, including from a nested folder. Check
-   its lock before relying on a user-level installation. Resolve from the
-   available skill directory with `PROJECT_ROOT` set to that owning root.
+2. Locate the owning root, even from a nested folder. In the standards
+   repository use the source skill directly. For setup or an approved
+   upgrade follow [Installation](#installation). For an adopted project
+   resolve its lock from the available skill directory with `PROJECT_ROOT`
+   set to that owning root.
    Use the printed root for **all** further skill files and commands, including
    its `SKILL.md` if different. Resolution is read-only. A missing snapshot
    needs the approved version, never an automatic lock upgrade.
@@ -22,8 +24,6 @@ description: Use for UI/UX, product wording and log reviews, debugging, implemen
    node scripts/manage-user-skill.mjs resolve --target "$PROJECT_ROOT"
    ```
 
-   In the standards repository itself use the source skill. For initial setup
-   or a requested upgrade, follow [Installation](#installation).
 3. Read the [entry](assets/project-template/docs/guidelines/README.md), its
    [manifest](assets/project-template/docs/guidelines/guideline-manifest.json)
    and the affected project book, source and tests.
@@ -61,16 +61,20 @@ the application's changed paths.
 | Material technical choices | Include `AGENT-DECISION-001` for dependency admission and approval. |
 | Review, diagnosis, implementation | GDL-110 covers decisions, uncertain writes and [debugging and review feedback](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#debugging-and-review-feedback). GDL-080 owns `VERIFY-SCOPE-001` and `VERIFY-CLAIM-001`. Both load automatically. |
 | Agent instruction changes | Select `--modules GDL-080` and check behavior under [Section 13.1.2](assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1312-testing-agent-instructions) in the affected agents. |
-| Product wording in any channel | `PRODUCT-COPY-001` for audience, verified outcome, next action and locale. Include email, push, activity, reports and exports. Add `--ui` for screens. |
+| Product wording in any channel | `PRODUCT-COPY-001` for [labels, guidance and outcomes](assets/project-template/docs/guidelines/modules/21-product-document-contracts.md#product-wording-across-channels). Include email, notifications, activity, reports and exports. Add `--ui` for screens. |
 | System and application logs | `LOG-DIAGNOSTICS-001` for platform evidence, operation, stage, impact, correlation and redaction. Verify durable activity separately. |
-| Web or Flutter UI | Use `--ui` even for read-only reviews. Includes `UI-COPY-001` for canonical actor and product terms, `UI-CONTROL-001` for choices and `UI-ACTION-001` for forms and actionable feedback. |
-| Actor-dependent records, filters, counts, exports | Add `UI-AUDIENCE-001` for the full visible surface. Prove server enforcement through direct requests where owned. |
-| Dates and times | `TIME-PRESENTATION-001` routes to Day.js on web/server and native formatting on Flutter. Preserve calendar dates and authoritative zones. |
-| API, session and permissions | `API-CONTRACT-001`, `AUTH-SESSION-001`. The five-field JSON envelope governs owned application JSON endpoints. Respect external provider contracts. |
+| Web or Flutter UI | Use `--ui` even for reviews. Check page components (§6.3), navigation and tabs, `UI-CONTROL-001` for controls and icons (§4.8), `UI-COPY-001` for canonical actor and product terms and `UI-ACTION-001` for forms and actionable feedback. |
+| Actor-dependent records, menus, tabs, badges, filters, counts or exports | Add `UI-AUDIENCE-001` for the full visible surface. Prove server enforcement through direct requests where owned. |
+| Localization and language changes | Use `--ui` for web or Flutter, `PRODUCT-COPY-001` for other channels. Check the [locale policy](assets/project-template/docs/guidelines/modules/21-product-document-contracts.md#locale-and-translation), catalogs and rendered state after switching. Include the date rule for formatting. |
+| Dates, times, pickers and report ranges | Select `TIME-PRESENTATION-001` and add `--ui` for screens. Use the [shared examples](assets/project-template/docs/guidelines/modules/60-api-contract.md#shared-date-and-time-values), Luxon for new web and API codebases and [native formatting](assets/project-template/docs/guidelines/modules/53-flutter-native-profile.md#962-native-temporal-presentation) for Flutter. Preserve approved libraries and picker types. |
+| Nuxt client | GDL-040 for data fetching, SSR and routing. GDL-042 for loading, runtime and TypeScript contracts. |
+| API, session and permissions | `API-CONTRACT-001`, `AUTH-SESSION-001`. Use the five-field envelope for owned JSON endpoints and respect provider contracts. GDL-070 covers security-sensitive notifications. |
+| Flutter device storage | `NATIVE-STORAGE-001` for local data and offline recovery. Add `DATA-DOC-001` for schema work and the write rules below for synchronization. |
+| Managed files | `--capabilities files --rules FILE-LIFECYCLE-001` for upload, access and cleanup. Section 10.9 covers the R2 preference, signed transfers and server acceptance. |
 | Writes and data dependencies | `DATA-CONCURRENCY-001`, `DATA-REFERENCE-001`. Verify one durable effect, preserved drafts, conflicts and recovery at the owned boundary. |
 | Source-grounded AI answers, extraction or retrieval | `AI-GROUNDING-001` for approved sources, access, semantic decisions, citations and model evaluation. |
 | Performance or capacity | `PERF-EVIDENCE-001` for matched measurements, endpoint p95, errors and regressions. |
-| Conditional capabilities | `ENTRY-SHARE-001`, `COMMERCIAL-001`, `FILE-LIFECYCLE-001`. Select GDL-062 for payments/printing, GDL-064 for cache, GDL-065 for jobs/scheduling and GDL-066 for realtime. |
+| Conditional capabilities | `ENTRY-SHARE-001`, `COMMERCIAL-001`. Select GDL-062 for payments/printing, GDL-064 for Redis, GDL-065 for BullMQ and GDL-066 for realtime. |
 | Project book | `DOC-BOOK-001` plus the affected content owner. Add GDL-023 for UI, GDL-024 for system contracts, GDL-053 for native detail and `DATA-DOC-001` for schema reconciliation. |
 | Release | GDL-080, GDL-090 and GDL-100 plus affected owners. Identify the base, candidate, target and dispatch phase. |
 
@@ -79,7 +83,10 @@ For framework work follow [Section 17.1](assets/project-template/docs/guidelines
 For human-facing drafts use [Section 4.5](assets/project-template/docs/guidelines/modules/20-project-book-system.md#45-documentation-quality-rules).
 For UI follow [Designing and reviewing layouts](assets/project-template/docs/guidelines/modules/110-ai-agent-rules.md#designing-and-reviewing-layouts)
 and the [composition and evidence gate](assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence).
-Compare the affected states and shared consumers in each platform's own runner.
+Follow the task through confirmation, outcome and recovery. Compare the
+affected states and shared consumers in each platform's own runner.
+Check visible and spoken labels together. Keep a short explanation where
+the task is unfamiliar.
 
 ## Complete reviews and generation
 

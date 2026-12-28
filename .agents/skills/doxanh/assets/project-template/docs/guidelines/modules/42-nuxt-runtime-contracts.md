@@ -1,167 +1,128 @@
 
-### 7.9 Day.js and Lodash
+### 7.9 Dates, times and utilities
 
-This section is the canonical contract for `TIME-PRESENTATION-001`. It is a
-blocking rule for an active Nuxt web/API profile that renders, accepts or
-persists temporal values. Select the responsibilities the project owns;
-client rendering requirements are not prerequisites for an API-only service.
+`TIME-PRESENTATION-001` is a blocking rule when an active web or API profile
+renders, accepts or persists dates or times. Apply only the responsibilities
+the project owns. Clients of external APIs follow the documented adapter in
+Section 10.1. Resolve missing zone, scope and format decisions before
+implementing dependent behavior. Section 9.6.2 owns native presentation.
 
-Server endpoint, validation and persistence requirements below apply to an owned
-API. A client using an external API follows its approved wire contract through
-the documented adapter from Section 10.1; it does not invent response fields or
-rewrite the remote service. Resolve missing timezone, scope or format decisions
-before implementing the dependent presentation. Pinia/SSR rules apply to the
-Nuxt web client; the native realization is in Section 9.6.2.
+Prefer Luxon `DateTime` for new Nuxt web and API projects, including workers,
+schedulers and reports. Keep an existing approved library until a migration
+is authorized. Use one shared utility for parsing, comparisons, arithmetic,
+zone conversion and formatting. Give each call the relevant zone and locale.
+Never change global Luxon settings per request, tenant or job. Exchange plain
+values across serialization boundaries.
 
-- Configure Day.js plugins once in a utility/plugin boundary.
-- Enable the Day.js `utc` plugin before the `timezone` plugin. Application
-  components must call one shared formatter/composable; they must not import
-  Day.js, call `Intl.DateTimeFormat`, guess the browser zone, or maintain local
-  format strings independently.
-- The starter system presentation defaults are the IANA timezone
-  `Asia/Ho_Chi_Minh` (currently UTC+07:00) and the Day.js format
-  `YYYY-MM-DD HH:mm:ss`. `HH` is the unambiguous 24-hour clock, `MM` is month,
-  and `mm` is minute. A 12-hour option must include `A` or `a`, for example
-  `YYYY-MM-DD hh:mm:ss A`.
-- Treat the IANA identifier as authoritative. A label such as `UTC+7` may be
-  displayed as supporting copy but must not be persisted as the zone. Validate
-  every configured zone through Zod against the runtime IANA timezone
-  implementation; reject invalid input without silently using UTC or the
-  browser zone.
-- Store instants in PostgreSQL `timestamptz` and normalize them to UTC.
-  Server responses, events, outbox payloads, and cursor source values serialize
-  instants as ISO 8601 UTC strings with a terminal `Z`; responses carry raw
-  instants, not server-preformatted display strings. User-entered mutation
-  requests follow the separate local-value contract below and do not send UTC.
-- Resolve one effective presentation context before rendering: approved
-  business-scope override, then system default. Generated project documents
-  must replace “business scope” with the exact project entity, identify the
-  authorized setting owner and permission, and state the authoritative source.
-  Viewer/browser timezone is a separate optional product feature and never an
-  implicit fallback for business data.
-- Define one strict presentation-context response containing at least
-  `timezone`, `date_time_format`, `default_locale`, `source`, and the supported
-  preset/locale catalogs. The API returns the server-resolved context from a
-  public pre-login/SSR endpoint and embeds the same projection in every
-  successful authentication, applicable MFA completion, and session
-  refresh/restore response.
-  Do not make the browser reconstruct scope precedence.
-- Store that complete projection atomically in one dedicated Pinia Setup Store.
-  It is the frontend source of truth for every visible date/time formatter,
-  input helper, locale-default decision, export/print preview, and timezone
-  label. Consumers use store getters or `storeToRefs()`; they do not copy
-  timezone/format values into page refs, component props chains, local storage,
-  or a second `useState` owner.
-- Render every user-visible instant, calendar date, and wall-clock time through
-  the shared presentation boundary with the effective authoritative context.
-  A formatter failure must show a localized unavailable/invalid state; it must
+#### Local input and instants
+
+Follow the [shared date and time values](60-api-contract.md#shared-date-and-time-values).
+Use Luxon patterns `yyyy-MM-dd`, `HH:mm:ss` and `yyyy-MM-dd HH:mm:ss`
+for local wire values. Keep Gregorian fields and Latin digits explicit
+when serializing. Validate the complete shape before parsing. For an
+owned API, resolve instants as follows.
+
+1. Authenticate, authorize and resolve the target resource. Derive its IANA
+   zone from the documented business scope. Use the system default only
+   where permitted. Ignore client claims of zone or format authority in
+   fields, headers, cookies and display settings.
+2. Enforce the exact shape and calendar/clock bounds with Zod. Reject
+   impossible dates, `24:00:00`, missing padding, `T`, offsets, `Z`, fractions
+   and AM/PM. Keep date-only and time-only fields distinct in the schema
+   and database.
+3. Resolve a local date-time in the authoritative zone. With Luxon, check
+   `isValid` and compare all resolved fields with the input. A daylight-saving
+   gap can silently advance the clock. Check `getPossibleOffsets()` for an
+   overlap. Return a handled validation result for a gap or repeated hour
+   unless an approved explicit disambiguation contract resolves it. Never
+   guess an offset.
+4. Convert only a unique accepted instant to UTC. Store instants in
+   PostgreSQL `timestamptz`. Serialize them with a terminal `Z` and sort
+   and paginate by the underlying values. Keep formatted labels out of
+   instant fields.
+
+Resolve business days, expiry, scheduling, reports and range filters on the
+server. For inclusive calendar dates query from the start of the first local
+day up to, excluding, the start of the day after the last. Resolve both
+boundaries in the business zone. A day can span 23 or 25 hours.
+
+#### Presentation context
+
+- Use the approved business-scope override, then the system default.
+  The starter defaults are `Asia/Ho_Chi_Minh` and `yyyy-MM-dd HH:mm:ss`.
+  Validate configured zones with Zod against the runtime IANA catalog.
+  An offset label such as `UTC+7` is display-only. Reject unknown zones.
+  Viewer-local display requires an explicit product decision.
+- The owned API supplies the Section 10.1 presentation context at public
+  pre-login/SSR and embeds it in successful authentication, applicable MFA
+  completion and session refresh/restore responses. Resolve authorization, row scope,
+  business rules and activity attribution independently on the server.
+- Use a project-owned Zod allowlist of stable preset IDs with explicit date,
+  time and combined patterns. Preserve previously approved stored values and
+  API fields through an explicit mapping. Never interpret another library's
+  tokens as Luxon patterns or accept arbitrary format strings. Use the active
+  locale for names and day periods, and the scope preset for order and clock
+  style. A 12-hour preset includes a day period, for example `hh:mm a`.
+- Format visible dates, times and instants in this context. On failure,
+  show a localized unavailable or invalid state. The formatter must
   never expose the raw API, database, ISO, cursor, or canonical mutation value
   as a display fallback.
-- Materialize `TIME-PRESENTATION-001` in the generated gate manifest and make
-  `standards:check` reject direct rendered temporal fields, component-local or
-  browser-local date/time formatting, and raw-value fallbacks after a shared
-  formatter fails. Keep an explicit allowlist for non-visible wire/input
-  normalization so the gate does not confuse canonical transport values with
-  presentation.
-- The tracked HTTP adapter must validate an authentication/session
-  `presentation_context` with the shared Zod response schema, replace the whole
-  Pinia value before resolving the caller, and update the active default locale
-  only when the user has no valid explicit locale preference.
-- A language chooser lists only actual supported languages. System, tenant,
-  organization, workspace, location, or other scope defaults are initialization
-  policy, not a pseudo-language option; apply the resolved default automatically
-  when no valid explicit preference exists. Generated project documents must
-  name the exact scope and preference persistence behavior.
-- Initialize the Pinia store during SSR before the first rendered timestamp,
-  preserve the serialized state through hydration, and replace it from a
-  successful authentication/session response before navigation. A hostname or
-  authoritative business-scope change must fetch and replace the complete
-  context before rendering the new scope. Logout removes any actor-derived
-  override and re-resolves the anonymous host/system context; it does not guess
-  from the browser. Failed refresh keeps no stale privileged scope projection.
-- A Pinia presentation context is display-only and may be client-inspected or
-  modified. Server authorization, row predicates, business-day boundaries,
-  scheduler decisions, validation, and activity attribution always resolve
-  their own authoritative server context and never trust client-sent or
-  Pinia-held timezone/format values.
-- Keep configurable Day.js formats in a project-owned, Zod-validated allowlist
-  of presets. Persist the approved format value or stable preset ID; do not
-  accept arbitrary formatting programs. A preset defines its date-only,
-  time-only, and date-time projections so screens do not split token strings.
-- Use the active i18n locale for textual names and AM/PM output, while the
-  effective scope setting controls the numeric order and clock convention.
-- Define exactly three canonical user-entered mutation wire formats:
-  date-time `YYYY-MM-DD HH:mm:ss`, date `YYYY-MM-DD`, and time `HH:mm:ss`.
-  `HH` is always the zero-padded 24-hour clock. Zod strict schemas must reject
-  impossible calendar values and any different representation, including
-  `T`, `Z`, an offset, milliseconds, missing zero padding, or AM/PM. Native
-  HTML `date`, `time`, and `datetime-local` controls may use their platform
-  representation internally; one shared client boundary normalizes it to the
-  canonical wire value before the request.
-- A client submits no timezone with those local values and never converts them
-  to UTC using the browser, device, Pinia, or display context. After
-  authenticating and resolving the target resource, the server derives the
-  authoritative IANA timezone from the exact project-owned business scope,
-  with the documented system fallback only where that operation permits it.
-  Generated project documents must replace “business scope” with the exact
-  entity, source, precedence, authorization rule, and cross-scope behavior.
-  A request field, header, cookie, browser zone, or display-store value cannot
-  override this server decision.
-- The server first validates the canonical local string with Zod, then resolves
-  a date-time in the authoritative IANA zone and converts the unique accepted
-  instant to UTC. A nonexistent local time in a daylight-saving gap and an
-  ambiguous local time in an overlap are handled validation results unless the
-  project explicitly documents a disambiguation field and policy. The server
-  must never guess an offset.
-- Date-only values are calendar dates: store/transport them as `YYYY-MM-DD` and
-  never shift them through UTC. Time-only values are wall-clock values:
-  store/transport them as `HH:mm:ss` and do not convert them to UTC until an
-  operation combines them with a calendar date and the server-resolved IANA
-  zone. Database column types and domain names must preserve this distinction.
-- Business-day boundaries, scheduler rules, expiry decisions, reports, and
-  range filters use the documented business timezone on the server. Sorting
-  and cursor ordering use raw UTC instants, never formatted labels.
-- SSR and the first client render must use the same resolved context. Hydration
-  may not replace server time with a browser-relative value. Cache keys and
-  invalidation must include or version any presentation context they cache.
-- Cross-scope screens must select and label one explicit timezone or show the
-  timezone per record; they must never mix local times without disclosure.
-  Printouts, exports, notifications, and PDFs use the same documented context
-  and state the zone when ambiguity could matter.
-- Changing a persisted timezone or format is a confirmed configuration
-  mutation with authorization, optimistic concurrency, and activity history.
-  It changes future presentation and business-time interpretation only;
-  historical UTC instants are never rewritten.
-- Import Lodash functions individually; never import the full library into the
-  client bundle by reflex.
-- Prefer native language methods for simple map, filter, reduce, object spread,
-  and optional chaining.
+- In cross-scope views, label a single explicit zone or show the zone per
+  record. Use the same policy for emails, notifications, reports, exports,
+  printouts and PDFs. State the zone wherever ambiguous. Include context
+  changes in cache keys or invalidation.
+- Confirm setting changes with authorization, optimistic concurrency and
+  activity history. A zone or format change affects future interpretation
+  and presentation. Preserve historical UTC instants.
 
-Every generated project book must materialize the date/time contract in:
+Record the actual entity, source, precedence, cross-scope behavior, defaults
+and business-day meaning in `product-spec.md`. Document context responses,
+local inputs, UTC outputs, DST results and codes in `api-contract.md`.
+Cover columns, constraints, indexes and migrations in `database-schema.md`,
+setting ownership, isolation, attribution and disclosure in
+`permissions-matrix.md` and `security-model.md`, and DST, misfires and
+recalculation in `jobs-and-schedulers.md` where applicable.
 
-- `product-spec.md`: system defaults, exact override scope/owner, precedence,
-  business-day meaning, and exclusions;
-- `api-contract.md`: public and authentication/session presentation-context
-  projections, precedence, refresh/host-change behavior, exact local mutation
-  schemas, server timezone resolution, UTC response/event wire format, DST
-  results, and result codes;
-- `database-schema.md`: instant/date/settings column types, defaults,
-  constraints, indexes, and migration behavior;
-- `permissions-matrix.md` and `security-model.md`: who may change the settings,
-  scope isolation, activity attribution, and disclosure rules;
-- `ui-system.md` and UI mock contracts: SSR-hydrated Pinia owner, atomic
-  replacement lifecycle, shared formatter, settings control, timezone labels,
-  responsive behavior, and export/print consistency;
-- `jobs-and-schedulers.md`: timezone ownership, DST, misfire, and recalculation
-  rules where scheduled business time exists;
-- `test-strategy.md` and `requirements-traceability.md`: stable IDs covering
-  exact local request formats, rejection of UTC/offset/`T` mutation values,
-  server-side UTC conversion, date/time non-conversion, authoritative
-  scope/system precedence, DST gaps/overlaps, public/login/session projection
-  equality, Pinia replacement, invalid formats/zones, SSR/hydration, logout and
-  host changes, cross-scope display, permissions, activity, and cache
-  invalidation, plus executable rejection of direct/raw rendered temporal
-  values and localized formatter-failure behavior.
+Register `TIME-PRESENTATION-001` in the generated gate manifest. In
+`test-strategy.md` and `requirements-traceability.md` link stable test IDs
+to the applicable behaviors above, including invalid inputs, context
+precedence and replacement, transitions, permissions and cache invalidation.
+
+#### Nuxt web presentation
+
+- Call the shared formatter/composable. Keep library imports, local format
+  strings and direct `Intl.DateTimeFormat` calls out of application components.
+  Section 8.12 owns the shadcn-vue calendar adapter. Normalize picker and HTML
+  date, time and datetime-local inputs once to the Section 10.1 wire shapes.
+  Pass the active i18n locale to Luxon for display. Project instants into
+  the business zone before formatting. Validate plain calendar and clock
+  fields independently of the host zone. Never round-trip a display string.
+- Store the complete projection atomically in one Pinia Setup Store. Use
+  getters or `storeToRefs()` for formatting, input helpers, previews, zone
+  labels and locale defaults. Avoid page copies, prop chains, local storage
+  and competing `useState` owners.
+- Initialize before SSR renders the first timestamp. Hydrate the same plain
+  values. The tracked HTTP adapter validates `presentation_context` through
+  the shared Zod schema and replaces it before resolving authentication or
+  session calls and before navigation. Never guess from the browser.
+- A hostname or scope change requires a fresh context before displaying the
+  new scope. Logout clears actor overrides and restores the anonymous
+  host/system context. Failed session restoration clears privileged context.
+- Take the active language from Section 8.10. Cache formatted output only
+  with its locale, zone, preset and source value. Document preference
+  persistence, context replacement, shared formatter, controls, responsive behavior,
+  zone labels and export/print consistency in `ui-system.md` and screen
+  contracts.
+- Make `standards:check` reject direct rendered temporal fields, component-local
+  or browser-local formatting and raw fallbacks. Allowlist only non-visible
+  transport and input normalization. Cover SSR/hydration, login, scope and
+  host changes, logout, invalid presets and localized failure in the tests.
+
+#### General utilities
+
+- Import Lodash functions individually.
+- Prefer native methods for simple map, filter, reduce, object spread and
+  optional chaining.
 
 ### 7.10 Nuxt application shell and global loading
 
@@ -226,6 +187,9 @@ can cross SSR request contexts.
   interceptor.
 - Retrofit-like SDK adapters, uploads, downloads, token refresh, and retries
   must document which layer owns the one lease.
+- For signed transfers isolate the storage request from app authentication
+  and JSON interceptors. Preserve cancellation, progress and cleanup across
+  the transfer and server acceptance under Section 10.9.
 - A returned HTTP 200 with a handled non-zero application `code` is terminal
   work and releases normally before its expected-result UI is shown.
 - Loading cleanup is independent from result classification. Do not convert a

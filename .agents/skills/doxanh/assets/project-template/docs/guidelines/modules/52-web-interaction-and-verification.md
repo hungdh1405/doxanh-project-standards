@@ -1,95 +1,46 @@
 
 ### 8.10 UI copy and content
 
-This section is the canonical contract for `UI-COPY-001`. It applies to every
-rendered localized string alongside the wording rules in Section 4.7.
-Review and test the affected copy and shared consumers
-under `VERIFY-SCOPE-001`; universal applicability does not require reviewing
-unrelated screens again after each edit.
+Apply `UI-COPY-001` on web using the shared wording in
+[Section 4.7](21-product-document-contracts.md#product-wording-across-channels).
+Use the project i18n system throughout the workflow. Follow the glossary's
+canonical actor, scope, entity, state, and action labels.
 
-- Product UI is not documentation.
-- Use active, consistent action labels. Only offer retry when safe.
-- Label the immediate next step in the current state, not a later outcome.
-  Opening a review step is not yet saving or paying. Keep one primary action
-  per task context, related controls together, and support/navigation actions
-  secondary. Remove duplicate actions, repetitive statuses, irrelevant fields
-  and filler; retain material confirmations, consent and security boundaries.
-- Keep the action meaning consistent through buttons, confirmations, feedback
-  and history. Use the appropriate tense for each outcome.
-- Use the canonical actor, scope, entity, state, and action labels from the
-  project glossary and closed i18n registries on every screen, filter, badge,
-  confirmation, notification, export, and activity view. The same actor must
-  not receive another improvised title on a different surface. Keep distinct
-  human roles, scoped actors, devices, integrations, and automated-system
-  sources semantically distinct according to that project's actor catalog.
-- Technical keys and stable legacy identifiers may remain in APIs, databases,
-  and durable history when their contracts require stability, but they must
-  map through one canonical presentation registry. Never humanize an unknown
-  role, actor, action, or state key into plausible UI copy; show the localized
-  unavailable state and treat the missing registry entry as a contract defect.
-- Write from the user's perspective, not the implementation's.
-- Speak directly to the person using the current surface. Do not describe that
-  person in the third person by repeating their role, such as `Customers start
-  here` on a customer page or `Owners can edit` on an owner page. Name a role
-  only when it distinguishes another participant or an explicitly different
-  scope in the workflow.
-- Write the task or outcome, not the policy rationale or system mechanism. Keep
-  requirements language, security-boundary explanations, storage guarantees,
-  architecture terms, and library names in the project book unless the person
-  must know them to decide, act safely, or recover.
-- Do not prefix normal task copy with `For safety`, `By design`, `The system
-  does not`, or a similar implementation justification. State the action and
-  recovery directly; show a policy explanation only when it materially changes
-  informed consent or safe use.
-- Show the resolved value, not the word `default`, when there is no choice to
-  compare. Use `Use organization setting`, `Inherit from parent`, or equivalent
-  only on a real override control whose inheritance behavior the user can
-  change or needs to understand.
-- Do not expose a generator's assumptions as UI labels. Country, locale,
-  currency, timezone, role, and scope defaults belong in approved initialization
-  and settings contracts; ordinary pages show the effective user-facing value.
-- Start with the task, its current data and the available action. Omit a
-  subtitle that paraphrases the title, a card heading that duplicates the only
-  field label, and instructions that merely describe visible controls.
-  Remove unused containers, dividers and reserved space with the copy.
-- Do not add "How this works", "Before you start", step explanations, or helper
-  cards above the task unless risk or genuine complexity requires them.
-- Do not repeat actor or registered scope context in the page header when the
-  shell already shows it.
-- Do not expose database IDs, tokens, queue names, field keys, or internal status
-  codes unless the workflow requires them.
-- Distinguish an empty collection, no matches, denied access and unavailable
-  data. Show the relevant action only when available. Preserve the query or
-  draft where appropriate. Never fill an empty or failed view with demo data.
-- Apply Section 4.7 to field labels and format examples. Associate essential
-  help and validation with the input. Check the accessible description after
-  focus and after a correction to catch duplicate or stale announcements.
-- Explain a correction at the point of failure. Preserve the affected value
-  where safe. For an uncertain write, offer the supported status check or
-  recovery route. Avoid encouraging another submission until reconciled.
-- Every helper sentence must state an input constraint, material consequence,
-  decision, recovery action, consent, or risk that is not already visible. If
-  it only repeats a label, narrates the page, explains implementation, or
-  promises a future capability, delete it.
-- Before completion, review every affected rendered title, subtitle,
-  description, helper, empty state, error, and confirmation in context. Include
-  shared consumers and supported locales when their wording changes. The
-  initial baseline or an explicitly selected full copy audit covers all roles
-  and modules; an ordinary release reuses unchanged accepted coverage. Add a
-  narrow rejection rule for a demonstrated recurring copy defect; a keyword
-  scan alone cannot judge whether a sentence helps the user.
-- Review copy in every supported locale with real long values. A technically
-  translated sentence that uses the wrong product noun, audience, or business
-  meaning is a defect, not a localization success.
-- Localize all user-facing product copy through the i18n system.
+- Use one request-scoped `@nuxtjs/i18n` locale. Resolve the supported tag
+  and messages before SSR, hydrate the same values and set the document
+  language and direction. Use the configured localized route or await
+  `setLocale()` when switching. Keep route, catalog and preference aligned.
+- Translate in templates or computed values with Vue I18n. Keep stable
+  keys in menu, tab and column definitions. Recompute validation text,
+  totals, dates and accessible names when the locale changes. Avoid
+  storing translated strings in shared state or module-level constants.
 
-Apply this deletion test before adding a description or helper card: if the
-sentence disappears, can the user still make the same informed choice and
-complete or recover the task? If yes, omit it. For example, “Changes are sent to
-the API and stored securely” should be removed; “Choose a different name” can
-help recover from a duplicate-name error. Explain a technical concept only when
-it is itself part of the user's task. Do not replace deleted narration with
-another sentence merely to fill space.
+- Start with the task, current data and one primary action when available.
+  On an unfamiliar screen or form, put one short explanation near the
+  decision it helps. Keep familiar actions concise. Remove repeated titles,
+  descriptions of obvious controls and the empty containers they leave.
+- Address the person directly. Name a role or scope only to distinguish
+  participants or avoid ambiguity. Avoid repeating context from the shell.
+  Explain a policy only when needed for consent, safe use or recovery.
+- Show effective settings such as currency and timezone. Use “Inherit from
+  parent” only when the person needs to understand or change inheritance.
+  Keep generator defaults and technical identifiers out of ordinary labels.
+- Name the immediate step on the trigger and the actual command on the
+  confirmation button. Preserve the Section 6.7 dialog for every
+  user-initiated mutation. Keep navigation secondary.
+- Associate the visible label, guidance and any error with the input.
+  Inspect the accessible name and description on focus, after correction
+  and after a locale change. A stale error must disappear from both the
+  page and the accessibility tree.
+- Match the recovery action to the result. Keep a safe query or draft
+  through failures. If a write outcome is uncertain, offer the supported
+  status check or recovery path before any resubmission.
+
+Before completion, review every affected rendered title, label, description,
+helper, empty state, error, confirmation and outcome in context. Include shared
+consumers and supported locales with long values. Check meaning and audience
+under Section 4.7. A full wording audit covers all roles and modules.
+For routine changes use `VERIFY-SCOPE-001` to reuse unchanged accepted coverage.
 
 ### 8.11 Feedback surfaces
 
@@ -105,20 +56,25 @@ Use the smallest surface that preserves context:
 | Side details or desktop filters | `Sheet` |
 | Mobile-first secondary task | `Drawer` |
 | Contextual choice | `Popover` or `DropdownMenu` |
-| Foreground API or heavy task that must block safe interaction | Layout-owned `AppLoadingOverlay` with `Spinner`, or `Progress` when completion is measurable |
+| User-initiated API request by default, or blocking heavy work | Layout-owned `AppLoadingOverlay` with `Spinner`, or `Progress` when completion is measurable |
 | Background progress | Inline progress/status; toast only for non-critical completion |
 
-Toasts must not carry critical information that disappears. Destructive or
-financial actions must not rely on a generic browser confirm.
+Keep critical information visible beyond a toast. Apply Section 6.6 for
+blocking work. Give one localized progress update for the current step.
+For a file transfer, keep supported cancellation reachable in the overlay
+and distinguish transfer from server acceptance under Section 10.9.
 
 Overlay and action-completion rules:
 
 - Every `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, and menu has an
   accessible title/name, documented initial focus, keyboard order, Escape/
   outside-interaction policy, close result, and focus-return target.
-- A visible action button must execute its named authorized action, navigate to
-  its named destination, or change the documented local state. It must not be a
-  placeholder, silently do nothing, or close the overlay as if work succeeded.
+- Use links for destinations. A button executes its named authorized command
+  or changes local state. Never close an overlay as if unfinished work succeeded.
+- A command menu opens from a named button. Support arrow keys, activation
+  and Escape. If an item opens confirmation, settle the menu first. On
+  cancellation restore focus to the menu trigger. If the row disappears
+  after success, focus the next available row action or the result summary.
 - Use a clearly labelled Cancel/Close control for dismissal. Do not put an
   action verb on a button whose only effect is dismissal.
 - If dismissal would lose a material draft, invoke the approved unsaved-change
@@ -186,13 +142,10 @@ and responsive composition; it must not create a second visual button or modal
 system.
 
 Inspect the installed footer source and define this behavior once in the shared
-application composition. Keep safe-to-commit source and DOM order; do not
-reverse the children or change `tabindex` to obtain the responsive visual
-placement. The shared footer may use a phone-only reverse layout, such as the
-default shadcn-vue `flex-col-reverse` pattern, while returning to normal row
-flow at the tablet/desktop breakpoint. Scope source checks to application
-compositions and validate both the DOM sequence and the effective rendered
-positions.
+application composition. Preserve DOM order and native tab traversal.
+Only the shared footer may reverse visual placement on phones, for example
+with the default shadcn-vue `flex-col-reverse` pattern. Verify both DOM
+order and rendered positions.
 
 The shared composition enforces all of the following:
 
@@ -211,11 +164,11 @@ The shared composition enforces all of the following:
   safe source/keyboard sequence. Every action, including icon-only controls,
   has at least a 44 by 44 CSS-pixel target and adjacent targets have at least 8
   CSS pixels of separation.
-- On tablet and desktop, keep one compact natural-width horizontal action group
-  aligned to the logical inline end, with the primary commit visually at the
-  logical inline end (the right side in left-to-right interfaces). Safe actions
-  still precede the commit in source and in the row; do not stretch ordinary
-  actions across unused width merely to fill it.
+- On tablet and desktop, use a compact natural-width row with the primary
+  action at the logical inline end when the group fits. In a narrow parent,
+  stack actions in DOM order, safe dismissal first and commit last. Let long
+  translated labels wrap. Preserve usable target sizes and spacing in both
+  layouts. A narrow sheet on a desktop still uses desktop action order.
 - The registered shared footer is the only application composition allowed to
   own the phone-only reverse layout. Reject page-local `flex-col-reverse`, CSS
   `order-*`, duplicated breakpoint-specific action markup, or another reversal
@@ -237,19 +190,19 @@ not an exception.
 
 Enforcement is mandatory:
 
-- `standards:check` requires the registered shared footer's phone-primary/
-  desktop-inline-end contract and rejects page-local reverse/order utilities,
+- `standards:check` requires the registered shared footer's phone, wide and
+  constrained layouts and rejects page-local reverse/order utilities,
   breakpoint-duplicated action groups, action footers containing body copy,
   ad-hoc form/dialog footers where the shared pattern applies, and a commit
   action that precedes its cancel/safe action in source
-- component tests prove source/DOM/tab order and responsive visual positions,
-  including the intentionally different phone visual order, phone and desktop arrangement,
-  minimum phone targets and separation, long localized labels, disabled and
-  pending stability, focus return, and light/dark rendering
+- component tests prove DOM, tab and visual order, target size and separation,
+  pending and disabled stability, focus return and both themes. Resize a
+  desktop dialog or sheet through the stack transition with the longest
+  supported labels and enlarged text. Both actions must remain reachable
 - Playwright exercises representative form and confirmation footers at phone,
   tablet, and desktop widths. Prove cancellation sends no mutation request,
   confirmation executes one command, and the rendered and durable results
-  agree. Count requests per Section 13.3.
+  agree. Count requests per Section 13.1.
 
 Maintain this inventory for important workflows:
 
@@ -271,9 +224,8 @@ The shared composition enforces this anatomy:
   necessary metadata in reading order. Do not split title, message, or metadata
   into competing columns.
 - When the body contains more than one short line or any metadata, place actions
-  in a separate action-only region below the content. Align its compact natural-
-  width action group to the logical inline end on tablet/desktop; use the
-  Section 8.11.2 touch-safe phone arrangement when width is constrained.
+  in a separate action-only region below the content. Use the phone, wide or
+  constrained layout from Section 8.11.2.
 - Never use an icon/content/action three-column row when the trailing action
   compresses the message into a narrow strip. A trailing inline action is
   permitted only for a genuinely single-line item whose longest supported
@@ -315,70 +267,29 @@ Notification rules:
 - Push or system notifications require explicit native/web permission,
   privacy, quiet-hours, and deep-link behavior.
 
-For a security-sensitive destination, payout/receiving configuration, recovery
-channel, integration endpoint, or comparable protected resource, the generated
-project book must additionally apply the rules below. Protected authentication
-material follows the same rules.
-
-- define the exact material fields and state transitions that notify; cosmetic
-  label, private-memo, or audience-instruction changes must not notify unless
-  the product owner explicitly classifies them as material
-- separate any private operator memo from audience-visible instructions; give
-  it its own schema limit, encryption/retention rule, read permission, and
-  projection allowlist, and exclude it from customer/user output, mutation or
-  idempotency responses, activity metadata, notification content, email/push,
-  outbox/job payloads, logs, traces, screenshots, and test artifacts
-- identify the closed recipient actor catalog, exact scope, authoritative
-  membership/contact source, recipient-resolution time, eligibility rules, and
-  whether the initiating actor is included; never infer recipients from a
-  display label or client-supplied scope
-- persist the redacted notification in the same transaction as the material
-  change and use a transactional outbox for external delivery; queued work
-  carries opaque immutable IDs and reloads current scope, recipients, and safe
-  display data after commit
-- define the exact visible window, expiry/retention, read/dismiss/session-dedupe
-  behavior, all-page versus feature-page presentation, localization,
-  accessibility announcement, and safe deep link
-- treat a toast/banner/pop-up as presentation of persisted server truth, never
-  as the only record; a background refresh must not trigger the global blocking
-  loader or replace the current page on a transient failure
-- define channel retry/idempotency honestly: use a per-recipient effect ledger
-  and deterministic provider key where supported, but document any provider
-  acceptance/crash window that prevents exactly-once delivery
-- trace the rule through `product-spec.md`, domain/module specs,
-  `api-contract.md`, `database-schema.md`, `permissions-matrix.md`,
-  `security-model.md`, `jobs-and-schedulers.md`, `ui-system.md`, screen/flow
-  contracts, `test-strategy.md`, production readiness/runbooks, and
-  requirements traceability
-- prove material and non-material classification, same-transaction
-  notice/outbox, scope and role denial, expiry, private-data redaction,
-  duplicate/retry/partial-recipient delivery, every supported presentation
-  surface, and the deep-link destination
-
-If material fields, recipient scope/source, delivery channels, visibility
-window, privacy classification, or provider guarantee is missing or ambiguous,
-stop document generation and ask the product owner rather than inventing it.
+For security-sensitive notifications, apply Section 11.4 in GDL-070.
 
 ### 8.12 Forms and validation
 
-The generated project's executable gate manifest owns this section's choice-
-control contract as `UI-CONTROL-001`.
+Apply `UI-CONTROL-001` with the Section 4.8 component legend.
 
 - Use shadcn-vue `FieldGroup`, `Field`, labels, descriptions, and the correct
   control.
 - Use `InputGroupInput`/`InputGroupTextarea` inside `InputGroup`.
 - Use `FieldSet` and `FieldLegend` for related choices.
 - Use `ToggleGroup` for two to seven compact peer controls only when each
-  control represents a pressed/two-state choice. Use `RadioGroup` or `Select`
-  for mutually exclusive form values; option count alone does not choose the
-  component.
+  represents a pressed/two-state choice. For short local lists, prefer
+  `RadioGroup` for comparing mutually exclusive values and checkboxes for
+  independent choices.
 - Use `Select` only for a short, bounded list of at most nine easily scanned
   choices. Use the default shadcn-vue `Combobox` for ten or more options,
-  remotely loaded catalogs, or values people must find by name or code, such
-  as a country, bank, or timezone. Filtering must match the visible label and
-  useful identifiers, and the screen contract must define keyboard/touch,
-  loading, empty-result, disabled-option, and clear behavior. Do not use a
-  native/custom select or an unfilterable `Select` for a long list.
+  remotely loaded catalogs, or values people must find by name or code.
+  Remote and lookup requirements apply even for a short result set.
+- Search visible labels and permitted identifiers. Bind to stable IDs,
+  distinguish identical labels and ignore stale responses. Show loading,
+  no matches, failure and disabled options distinctly. Cancel preserves
+  the previous selection. Offer Clear only when allowed. Verify keyboard
+  and touch interaction.
 - Keep labels visible. Apply the input and format guidance in Section 8.10.
 - Use correct `type`, `inputmode`, `autocomplete`, and locale-aware formatting.
 - Use VeeValidate and Zod for substantial client forms through the integration
@@ -399,16 +310,40 @@ control contract as `UI-CONTROL-001`.
   the new step's values; test asynchronous initialization and reopening.
 - Field width and complete-value inspection follow Section 8.3.1, including
   short numeric controls, labels, units, errors and responsive constraints.
-- Put errors next to fields and focus the first invalid field after submit.
-- Add an error summary with links for long forms.
+- Put errors next to fields. After a client or server rejection, reveal and
+  focus the first invalid field the person can correct. Wait for any blocking
+  overlay to release. If no field can resolve the error, show one accessible
+  form-level recovery message.
+- Link a long form's error summary to the affected fields. Verify the field
+  label and correction are announced once and stale errors clear on correction.
 - Preserve attempted values when safe.
 - Disable and show progress during submission to prevent double submit.
-- Distinguish disabled from read-only.
+- Keep read-only values available for inspection. Explain how to enable
+  an unavailable action when the person can resolve the blocker.
 - Confirm navigation or dismissal when unsaved high-value changes would be lost.
 - Autosave must not bypass the Section 6.7 update-confirmation rule. Under this
   baseline, use an explicit Save action and confirmation dialog; an autosave
   exception requires an approved project-specific deviation with draft,
   recovery, conflict, feedback, audit, and safety behavior.
+
+#### Date and time controls
+
+Select `TIME-PRESENTATION-001` with `--ui`. Reuse one web adapter for
+`DatePicker`, `DateTimePicker` and `DateRangePicker` as needed. Compose
+shadcn-vue `Popover` and `Calendar` or `RangeCalendar` with a labelled time
+input where applicable. These are application compositions.
+
+- Keep Reka `DateValue` objects from `@internationalized/date` inside the
+  adapter. Exchange plain calendar and clock values with the form. Preserve
+  the selected day and local time without a browser-zone `Date` conversion.
+  Pass the active locale to the calendar and localize navigation, range
+  and time labels. Use Section 7.9 for business-zone “today” and display.
+  Convert calendar systems explicitly when needed for Section 10.1.
+  Keep the selected day and time stable when the locale changes.
+- Support keyboard entry and calendar selection with the same limits.
+  Validate minimum, maximum, endpoint order and required range completeness.
+  Keep an invalid entry editable and associate the correction with its field.
+  Cancel restores the prior value. Clear is available only when permitted.
 
 ### 8.13 Accessibility baseline
 
@@ -428,7 +363,9 @@ This section is the canonical contract for `UI-ACCESS-001`.
   phone footer in Section 8.11.2. Verify its safe dismissal first in keyboard
   traversal and its primary action first in the visual stack.
 - Support keyboard operation, Escape dismissal, and focus return for overlays.
-- Provide accessible names for icon-only actions.
+- Verify the computed accessible name contains the visible label. Use
+  Playwright role and name queries to distinguish repeated actions and
+  check localized icon-only controls under Section 4.7.
 - Give meaningful images useful alt text and decorative images empty alt text.
 - Never communicate state by color alone.
 - Use appropriate live regions for errors, progress, and non-blocking
@@ -451,8 +388,10 @@ This section is the canonical contract for `UI-ACCESS-001`.
 - Eager-load only critical above-the-fold imagery.
 - Lazy-load below-the-fold media.
 - Use one locally installed Iconify collection when possible.
-- Keep the shadcn-vue configured icon library and product icon family visually
-  consistent.
+- Use the shadcn-vue configured icon family and the Section 4.8 label rules.
+  Put the accessible name on the control. Show the tooltip on focus and
+  hover. Hide the decorative glyph from screen readers and keep pressed,
+  selected or expanded state separate from the name.
 - Use SVG/vector icons, not emoji or raster icons, for structural controls.
 - Use approved official brand assets and variants. Do not guess asset paths or
   recolor outside the brand owner's published guidance.
@@ -525,9 +464,9 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
   states, links, exports, and drill-downs come from the same server-authorized
   actor/scope projection; cross-boundary identities are redacted unless a
   separate permission explicitly allows them.
-- [ ] Real product content is used. Inspect empty, focused, populated and
-  invalid fields. Each remaining hint has a distinct job. No fixture value
-  appears as product copy, a prefilled answer or a missing-data fallback.
+- [ ] An unfamiliar screen or form explains its purpose or next step briefly.
+  Inspect empty, focused, populated, invalid and corrected fields. No fixture
+  value appears as product copy, a prefilled answer or a missing-data fallback.
 - [ ] No lorem ipsum, dummy metrics, explanation-heavy helper cards, internal wording, or third-person narration of the current user remains.
 - [ ] Effective values are shown without redundant `default` language; policy
   rationale appears only when it is required for informed action or recovery.
@@ -564,14 +503,17 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
   default administrative shell uses one main `ScrollArea`.
 - [ ] There is no horizontal page scroll.
 - [ ] Tabs, filters, toggles, and chips use an intentional wrap, scroll, collapse, or alternate-control strategy.
+- [ ] Check direct entry, Back and permission changes. Resize with a
+  non-first tab selected. Verify keyboard activation of a slow panel and
+  focus recovery after the active tab is removed.
 - [ ] Resize the actual parent through layout transitions, including the narrowest shared use. Check for locally clipped actions even with no page overflow.
 - [ ] Long forms/details are grouped; the page is not a wall.
 - [ ] Desktop actions and fields are not unintentionally full width.
 - [ ] Sticky/fixed regions do not cover content.
 - [ ] Every table/list column, responsive transformation, filter/sort/page rule, row/action/selection behavior, and empty/loading/error state matches its documented contract.
-- [ ] Every result list uses default shadcn-vue `Pagination`, including
-  zero/one-page disabled state, route-query persistence, bounded page size, and
-  mobile composition.
+- [ ] Test the count or empty message with no pagination for zero or one page.
+  Verify previous-only and next-only navigation with numbered pages or cursors
+  as applicable, bounded page size, phone layout and URL-safe restoration.
 - [ ] Long categorized collections provide deliberate search, grouping/
   progressive disclosure, deterministic order, stable item anatomy, and
   back/forward restoration using uneven-content fixtures.
@@ -603,9 +545,9 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
   destructive commit last; page-local reverse/order utilities and duplicated
   responsive action markup are absent.
 - [ ] Phone actions are full-width with the primary visually above secondary
-  and Cancel actions, at least 44 by 44 CSS pixels, and separated by at least 8
-  CSS pixels; tablet/desktop actions form one compact natural-width group with
-  the primary at the logical inline end.
+  and Cancel actions, at least 44 by 44 CSS pixels and separated by at least 8
+  CSS pixels. Tablet and desktop actions fit a natural-width row or stack in
+  DOM order under Section 8.11.2.
 - [ ] Foreground requests and heavy tasks acquire/release one opaque loading
   lease; the overlay is visible exactly while the derived count is greater than
   zero and remains for the central 500 ms final-release hold.
@@ -616,10 +558,15 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
 - [ ] Global blocking, local content loading, and background refresh are
   visibly and semantically distinct; every `noLoading` use is justified.
 - [ ] Async actions show feedback and prevent duplicate submission.
+- [ ] Exercise a row link, selection, icon-only action and command menu
+  independently. Cancel a menu command and check focus returns to its trigger.
+- [ ] Cancel confirmation for a standalone switch and verify the saved
+  value is unchanged. Cancel form submission and verify the safe draft remains.
 - [ ] Every visible action was exercised and produced its documented route,
   request, local state, feedback, or durable effect; no inert or dismissal-only
   action is labelled as successful work.
-- [ ] Errors explain recovery and focus the first invalid field.
+- [ ] Errors explain recovery. Focus reaches the first invalid field the
+  person can correct.
 - [ ] Every choice control satisfies `UI-CONTROL-001`: `Select` is used only
   for at most nine short, bounded, easily scanned choices; ten or more choices,
   remote catalogs, and name/code lookup use the searchable default shadcn-vue
@@ -633,23 +580,24 @@ runs; checklist rows do not multiply into every browser × viewport × locale.
   with the old revision, show the registered handled result, and require an
   explicit refresh/review/reapply path; the client never retries against a new
   revision automatically.
-- [ ] Forward route changes and result-query changes reset the correct point
-  inside the main `ScrollArea`; background updates preserve position.
+- [ ] Verify keyboard navigation from the bottom of a long list, including
+  when the trigger disappears. Check visible focus after page navigation,
+  input focus during live filtering, route reset and background updates.
 - [ ] Back navigation preserves useful filter, input, pagination, and main
   `ScrollArea` position.
-- [ ] Every instant is rendered through the shared Day.js presentation
-  boundary using the effective IANA zone and approved preset; no component uses
-  browser-local date/time formatting or exposes a raw wire/database value when
-  formatting fails.
+- [ ] Render through the shared Section 7.9 formatter (Luxon for new web
+  projects) with the effective IANA zone and approved preset. A formatting
+  failure shows a localized message without exposing raw values.
+- [ ] Round-trip typed and picked dates with the browser and business
+  timezones set differently. Verify range limits, Clear, Cancel and errors.
 - [ ] Public SSR, successful authentication/MFA/session responses, hydration, host
   changes, and logout all resolve the expected presentation context without a
   flash, mismatch, or stale cross-scope value.
 - [ ] One Zod-validated Pinia Setup Store owns the complete presentation
   context; no page ref, second `useState`, local-storage value, or client-sent
   field becomes another timezone/format authority.
-- [ ] User-entered mutation requests use only `YYYY-MM-DD HH:mm:ss`,
-  `YYYY-MM-DD`, or 24-hour `HH:mm:ss`; they contain no `T`, `Z`, offset,
-  milliseconds, AM/PM, or client-supplied timezone.
+- [ ] User-entered dates and times match the Section 10.1 local request
+  contract without `T`, `Z`, offset, milliseconds, AM/PM or a client timezone.
 - [ ] The client never converts local input to UTC. The protected server
   resolves the documented authoritative business scope/system timezone,
   rejects invalid or ambiguous local date-times, converts only a unique

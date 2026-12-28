@@ -281,7 +281,12 @@ only the checks selected by that plan:
   drift
 - validate formatting, lint, typecheck, Vitest suites, Playwright direct-API
   tests, the required browser project matrix, and automated accessibility
-- start real PostgreSQL and Redis for integration coverage
+- start only the owned PostgreSQL and Redis roles selected for integration
+- for managed files, distinguish local checks from provider evidence under
+  Section 10.9. Run selected cloud tests only in an authorized, isolated test
+  environment with scoped credentials. Clean up only the run's own objects.
+  For cached public files, warm the cache before withdrawal. Verify that both
+  origin and cache stop serving the withdrawn bytes within the agreed window.
 - run `docs:data:check`; verify Drizzle schema/migration drift, empty and
   upgrade migration paths, documented runtime database roles, important
   DATA/QRY/TX contracts, and tenant/RLS enforcement as applicable
@@ -294,8 +299,9 @@ only the checks selected by that plan:
 - allow skipped tests only when each skip has a visible reason, owner, tracking
   issue, and expiry or platform condition; report skips in CI
 - reject unreviewed generated migration drift
-- when Flutter is in scope, verify its formatting, analysis, generated-code
-  drift, tests, and release-mode build in a separate native-client job
+- when Flutter is in scope, verify formatting, analysis, generated-code
+  drift, tests and release builds in a separate native job. Include native
+  store migrations and recovery under Section 13.4 when affected
 
 ### 14.3 Deployment topology
 
@@ -360,7 +366,8 @@ When Flutter is in scope:
 
 ### 14.5 Backup, restore, and rollback
 
-- Back up PostgreSQL and durable uploaded media.
+- Cover owned PostgreSQL and durable managed files. For on-device data
+  follow Section 9.7 and the approved mobile backup and retention rules.
 - Provide explicit manual backup and guarded restore commands before deciding
   whether scheduling belongs in the project. Do not create an automatic backup
   scheduler merely because PostgreSQL exists; record the owner, cadence,
@@ -376,6 +383,9 @@ When Flutter is in scope:
   critical invariants, tenant/RLS separation, activity history, migration state,
   application compatibility, and representative read/write workflows rather
   than treating a successful restore command as complete proof.
+- For retained files referenced by an owned database, follow a restored
+  reference through the authorized read path and compare the bytes with the
+  verified original. Confirm that restore cannot republish withdrawn files.
 - Record recovery point and recovery time objectives.
 - Keep application rollback compatible with the currently deployed database
   schema.

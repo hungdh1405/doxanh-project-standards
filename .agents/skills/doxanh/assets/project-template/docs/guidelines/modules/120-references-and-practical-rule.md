@@ -19,11 +19,15 @@ relevant sections. Do not inject the entire feed into every task. The
 - shadcn-vue theming: <https://www.shadcn-vue.com/docs/theming>
 - shadcn-vue skill discovery: <https://skills.sh/unovue/shadcn-vue/shadcn-vue>
 - shadcn-vue skill source: <https://github.com/unovue/shadcn-vue/tree/dev/skills/shadcn-vue>
-- Day.js display-format tokens: <https://day.js.org/docs/en/display/format>
-- Day.js custom parse format and strict parsing:
-  <https://day.js.org/docs/en/plugin/custom-parse-format>
-- Day.js UTC plugin: <https://day.js.org/docs/en/plugin/utc>
-- Day.js timezone plugin: <https://day.js.org/docs/en/plugin/timezone>
+- [Luxon formatting](https://github.com/moment/luxon/blob/master/docs/formatting.md),
+  [time zones and daylight saving](https://github.com/moment/luxon/blob/master/docs/zones.md)
+  and [DateTime API](https://moment.github.io/luxon/api-docs/index.html#datetimegetpossibleoffsets)
+- [shadcn-vue Date Picker](https://www.shadcn-vue.com/docs/components/date-picker),
+  [Calendar](https://www.shadcn-vue.com/docs/components/calendar)
+  and [Reka date types](https://www.reka-ui.com/docs/guides/dates)
+- W3C guidance for [navigation groups](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/),
+  [menu buttons](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)
+  and [tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)
 - shadcn-vue dark mode: <https://www.shadcn-vue.com/docs/dark-mode/nuxt>
 - shadcn-vue Sidebar: <https://shadcn-vue.com/docs/components/sidebar>
 - shadcn-vue Scroll Area: <https://shadcn-vue.com/docs/components/scroll-area>
@@ -64,7 +68,17 @@ relevant sections. Do not inject the entire feed into every task. The
 - OWASP upload validation and storage: <https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html>
 - HTTP semantics and protocol exceptions: <https://www.rfc-editor.org/rfc/rfc9110.html>
 - Server-sent events and reconnect semantics: <https://html.spec.whatwg.org/multipage/server-sent-events.html>
-- Presigned upload URL behavior (provider example, not a required provider): <https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html>
+- Cloudflare R2 [presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/),
+  [conditional writes](https://developers.cloudflare.com/r2/api/s3/conditional-operations/),
+  [browser CORS](https://developers.cloudflare.com/r2/buckets/cors/) and
+  [S3 compatibility](https://developers.cloudflare.com/r2/api/s3/api/)
+- R2 [data location](https://developers.cloudflare.com/r2/reference/data-location/),
+  [bucket access](https://developers.cloudflare.com/r2/buckets/public-buckets/),
+  [cache consistency](https://developers.cloudflare.com/r2/reference/consistency/) and
+  [object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
+- [R2 with AWS SDK v3](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/)
+  and [signing required headers](https://github.com/aws/aws-sdk-js-v3/tree/main/packages/s3-request-presigner)
+- Existing Amazon S3 integrations [presigned URL behavior](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
 - Pino API and levels: <https://github.com/pinojs/pino/blob/main/docs/api.md>
 - BullMQ workers: <https://docs.bullmq.io/guide/workers>
 - BullMQ connections and prefix behavior: <https://docs.bullmq.io/guide/connections>
@@ -107,6 +121,13 @@ relevant sections. Do not inject the entire feed into every task. The
 - Playwright accessibility testing with `@axe-core/playwright`:
   <https://playwright.dev/docs/accessibility-testing>
 - Flutter architecture guide: <https://docs.flutter.dev/app-architecture/guide>
+- [Flutter offline reads and writes](https://docs.flutter.dev/app-architecture/design-patterns/offline-first)
+- [Drift transactions](https://drift.simonbinder.eu/dart_api/transactions/),
+  [migration testing](https://drift.simonbinder.eu/migrations/tests/) and
+  [encryption](https://drift.simonbinder.eu/platforms/encryption/)
+- [Preferences](https://pub.dev/packages/shared_preferences),
+  [secure storage](https://pub.dev/packages/flutter_secure_storage) and
+  [platform directories](https://pub.dev/packages/path_provider)
 - Flutter adaptive and responsive UI: <https://docs.flutter.dev/ui/adaptive-responsive/general>
 - Flutter adaptive best practices: <https://docs.flutter.dev/ui/adaptive-responsive/best-practices>
 - Flutter Material `AlertDialog`: <https://api.flutter.dev/flutter/material/AlertDialog-class.html>
@@ -119,6 +140,9 @@ relevant sections. Do not inject the entire feed into every task. The
 - Dart intl date-format tokens and limitations: <https://pub.dev/documentation/intl/latest/intl/DateFormat-class.html>
 - Riverpod code generation: <https://riverpod.dev/docs/concepts/about_code_generation>
 - Riverpod providers and generated Notifiers: <https://riverpod.dev/docs/concepts2/providers>
+- [Riverpod retries](https://riverpod.dev/docs/concepts2/retry) and
+  [analyzer plugin](https://pub.dev/packages/riverpod_lint)
+- [Dart build runner](https://dart.dev/tools/build_runner)
 - Dio: <https://pub.dev/packages/dio>
 
 ## 19. Practical rule

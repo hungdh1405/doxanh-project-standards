@@ -46,9 +46,9 @@ identities:
 
 Namespace rules:
 
-- Centralize one BullMQ configuration factory and use the same connection,
-  `prefix`, and queue-name registry for `Queue`, `Worker`, `QueueEvents`,
-  `FlowProducer`, and scheduler operations.
+- Use one BullMQ configuration factory for the Redis endpoint, `prefix`, and
+  queue-name registry. Bound retries for HTTP producers and let workers
+  reconnect. Allow dedicated blocking connections for `Worker` and `QueueEvents`.
 - Use a predictable prefix such as
   `<service>:<environment>:bullmq:<contract-version>`. Environment is required
   in this namespace even when infrastructure is normally isolated.
@@ -78,16 +78,16 @@ Namespace rules:
   and scheduler ID from registered server-side builders. Public request bodies
   must not choose these infrastructure identities.
 
-Example identity set:
+In this example, each order revision requires a separate confirmation.
 
 | Concept | Example | Scope and purpose |
 | --- | --- | --- |
 | BullMQ prefix | `orders:production:bullmq:v1` | Isolates service, environment, and queue-contract generation. |
 | Queue name | `email-delivery` | Stable low-cardinality capability, shared by tenants by default. |
 | Job name | `send-order-confirmation.v1` | Versioned processor/payload contract. |
-| Custom `jobId` | `tnt_01--send-order-confirmation--ord_01--v1` | Queue-scoped record identity and temporary duplicate suppression. |
-| Deduplication ID | `tnt_01--order-confirmation--ord_01` | Product-selected simple/throttle/debounce scope. |
-| Durable idempotency key | `order-confirmation--ord_01--revision_3` | PostgreSQL/outbox uniqueness for the external business effect. |
+| Custom `jobId` | `tnt_01--send-order-confirmation--ord_01--revision_3--v1` | Queue-scoped record identity and temporary duplicate suppression. |
+| Deduplication ID | `tnt_01--order-confirmation--ord_01--revision_3` | Suppress duplicates of this revision only. |
+| Durable idempotency key | `tnt_01--order-confirmation--ord_01--revision_3` | PostgreSQL/outbox uniqueness for the external business effect. |
 | Scheduler ID | `platform--expire-orders--v1` | Stable deployment-managed scheduler identity. |
 
 The environment is intentionally carried by the BullMQ prefix and by log/job
@@ -174,16 +174,17 @@ Custom `jobId` rules:
   job contracts in the same queue could otherwise collide.
 - Document whether the business key represents an event, command, entity
   revision, or requested side effect. Do not reuse one ID across meanings.
-- Job retention affects duplicate suppression: after a completed or failed job
-  is removed, the same `jobId` may be accepted again. Therefore a custom
-  `jobId` is never the only guarantee for money, inventory, notification,
-  webhook, or other externally visible effects.
+- A retained job blocks a new job with the same `jobId`, even after failure.
+  Reconcile uncertain effects before retrying the existing job. Once a job is
+  removed, its ID can be reused. Enforce durable idempotency separately.
 
 Deduplication and durable idempotency rules:
 
 - Use a separate deduplication ID when the product needs simple, throttle,
   debounce, or keep-latest behavior. Include tenant scope in the ID for
   tenant-owned work.
+- Verify that neither `jobId` nor deduplication suppresses a distinct required
+  effect. Coalesce work only when the workflow explicitly allows it.
 - Document the selected mode, TTL, replacement behavior, and what happens to
   the earlier request. Emit and monitor BullMQ deduplicated/duplicated events.
 - Never use debounce or replace semantics for financial, inventory, approval,

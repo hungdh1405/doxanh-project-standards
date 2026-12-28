@@ -328,6 +328,10 @@ test('requires server-authorized complete-surface audience projection', async ()
     templateRoot,
     'docs/guidelines/modules/51-web-layouts-and-screens.md',
   ), 'utf8')
+  const securityContract = await readFile(resolve(
+    templateRoot,
+    'docs/guidelines/modules/70-authentication-authorization-security.md',
+  ), 'utf8')
   const interactionContract = await readFile(resolve(
     templateRoot,
     'docs/guidelines/modules/52-web-interaction-and-verification.md',
@@ -344,17 +348,21 @@ test('requires server-authorized complete-surface audience projection', async ()
 
   for (const source of [
     layoutContract,
+    securityContract,
     interactionContract,
     testingContract,
     skillContract,
   ]) {
     assert.match(source, /UI-AUDIENCE-001/u)
   }
-  assert.match(layoutContract, /Shared presentation components must remain permission-neutral/u)
-  assert.match(layoutContract, /filter options, facets, suggestions/u)
-  assert.match(layoutContract, /counts, totals, status summaries/u)
-  assert.match(layoutContract, /Cross-boundary accountability/u)
-  assert.match(layoutContract, /redact the external actor's ID/u)
+  assert.ok(layoutContract.includes('[Section 11.2.1](70-authentication-authorization-security.md#1121-audience-projection-and-identity-redaction)'))
+  assert.doesNotMatch(layoutContract, /Shared presentation components must remain permission-neutral/u)
+  assert.match(securityContract, /#### 11\.2\.1 Audience projection and identity redaction/u)
+  assert.match(securityContract, /Shared presentation components must remain permission-neutral/u)
+  assert.match(securityContract, /filter options, facets, suggestions/u)
+  assert.match(securityContract, /counts, totals, status summaries/u)
+  assert.match(securityContract, /Cross-boundary accountability/u)
+  assert.match(securityContract, /redact the external actor's ID/u)
   assert.deepEqual(manifest.critical_contracts.ui_audience_projection, {
     rule_id: 'UI-AUDIENCE-001',
     server_authoritative: true,
@@ -378,6 +386,7 @@ test('requires quiet defaults, task-first phones, persistent scope and truthful 
     rule_ids: ['UI-COLLECTION-001', 'UI-RESP-001', 'UI-AUDIENCE-001', 'UI-STATE-001'],
     default_state_visibility: 'exceptions-first',
     first_phone_viewport: 'primary-task-first',
+    pagination_visibility: 'when-navigation-available',
     scoped_navigation: 'persistent-and-explicit',
     realtime_recovery: 'reconnect-reauthorize-resubscribe-refetch',
     subscription_authorization_matrix_required: true,
@@ -403,12 +412,14 @@ test('requires responsive action placement without changing safe source order', 
     source_order: 'safe-dismissal-secondary-primary',
     phone_visual_order: 'primary-secondary-safe-dismissal',
     desktop_primary_position: 'logical-inline-end',
+    constrained_desktop_layout: 'stack-in-source-order',
     shared_phone_reversal_required: true,
     page_local_reversal_forbidden: true,
     long_single_task_form: 'continuous-when-splitting-harms-task',
   })
   assert.match(interactionContract, /primary.*visually at the block start/isu)
-  assert.match(interactionContract, /right side in left-to-right interfaces/isu)
+  assert.match(interactionContract, /logical inline end when the group fits/iu)
+  assert.match(interactionContract, /stack actions in DOM order/iu)
   assert.match(interactionContract, /only application composition allowed/isu)
   assert.match(layoutContract, /long single-task form may remain one continuous form/iu)
   assert.match(layoutContract, /Do not split\s+a form solely to make it look shorter/iu)
@@ -470,7 +481,9 @@ test('requires canonical product vocabulary across rendered surfaces', async () 
     rule_id: 'UI-COPY-001',
     implementation_details_forbidden: true,
     policy_narration_forbidden_by_default: true,
+    unfamiliar_task_guidance: 'short-explanation',
     complete_rendered_copy_review: true,
+    visible_label_in_accessible_name: true,
     examples_omitted_by_default: true,
     fixture_content_forbidden: true,
     canonical_actor_scope_vocabulary: true,

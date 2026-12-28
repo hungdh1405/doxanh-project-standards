@@ -6,7 +6,7 @@
 > Owner: Project owner\
 > Reviewers: Product, design, engineering, security, QA, and operations leads\
 > Profiles: Shared, Nuxt web, Nuxt API, Flutter native\
-> Last reviewed: 2026-12-17\
+> Last reviewed: 2026-12-28\
 > Canonical for: Human and AI entry into the modular new-project standard\
 > Depends on: None\
 > Produces: External guideline manifest, `AGENTS.md` template, active module plan, and the generated project-book contract\
@@ -91,10 +91,17 @@ requirement/output matrix. Reading all requirements does not run all tests.
 
 Use `--read` for bounded work. The planner prints original text from every
 selected owner, including test selection, stopping conditions and claims.
-Add `--ui` for rendered surfaces and `AI-GROUNDING-001` for model evaluation.
+Use `PRODUCT-COPY-001` for wording across channels and `--ui` for screens.
+Both include the [shared wording guide](./modules/21-product-document-contracts.md#product-wording-across-channels).
+Add `AI-GROUNDING-001` for model evaluation.
 UI tasks load the shared interaction contracts and omit the book's blank
 screen template. Add GDL-030 for architecture or GDL-051 for that template.
 `AGENT-DECISION-001` selects Section 3.8 for dependency admission.
+`NATIVE-STORAGE-001` selects Flutter storage and recovery. For managed files
+use `--capabilities files --rules FILE-LIFECYCLE-001`. Combine these when a
+feature also retains local data. Add `DATA-DOC-001` for schema work and
+`--ui` for a screen. `PERF-EVIDENCE-001` selects Section
+14.6 for performance work. Request GDL-090 for full operations guidance.
 `VERIFY-SCOPE-001` explicitly includes the adapter export specification.
 Use `--modules GDL-080` for agent evaluation, runner implementation,
 infrastructure or release gates. Explicit module selections keep the entire

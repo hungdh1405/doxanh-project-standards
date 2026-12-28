@@ -84,5 +84,7 @@ evidence cannot establish live delivery.
 
 The reusable guideline is generic and external to the application repository.
 Change it only in its standards repository for an approved cross-project rule.
-Keep exact actors, brands, routes, prices, countries, providers, and state names
-in project-specific documents. Do not copy guideline modules into the project.
+Keep exact actors, brands, routes, prices, countries, selected providers,
+deployment settings and state names in project-specific documents. Shared
+technology preferences do not override approved project decisions.
+Do not copy guideline modules into the project.

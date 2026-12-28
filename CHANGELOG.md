@@ -3,6 +3,69 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Breaking adoption changes
+
+- Hide pagination when neither direction is available. Keep the result
+  count or empty message. Stack web actions in source order when a tablet
+  or desktop container is too narrow for a row.
+- UI completion now requires current passing command evidence as well as
+  case artifacts and review. This covers nested checks, prerequisites and
+  release phases. Import `verifyUI` from `scripts/verification-policy.mjs`.
+- Approved touch exceptions require a numeric `min_touch_target` for the
+  exact case. Measurements below that limit fail.
+- Flutter phone evidence requires two distinct widths across the six
+  existing examples. Required web tablet samples at 768 and 1024 CSS pixels
+  must have a short edge greater than 430.
+
+### Changed
+
+- Share labels, brief explanations for unfamiliar tasks and accurate
+  outcomes across web, Flutter, notifications, emails, reports and exports.
+  Retain confirmation for every user-initiated mutation and the full-screen
+  loading default with its 500 ms hold.
+- Align native search and field error recovery with web. Keep keyboard
+  focus visible after navigation and distinguish pending work from success.
+- Include the component map and shared control guide in web and Flutter
+  tasks. Cover adaptive navigation, tabs, menu actions, icon labels,
+  permission changes and draft recovery.
+- Prefer Luxon for new Nuxt web and API projects. Keep shadcn-vue calendar
+  types inside the picker adapter. Preserve approved libraries, presets
+  and local inputs. Check daylight-saving transitions and report ranges.
+  API date tasks skip the web shell.
+- Share locale selection, date and time examples across Nuxt, Flutter and
+  the API. Verify language changes, translated controls, accessible errors,
+  clock precision, invalid dates and daylight-saving transitions.
+- Scope Flutter dependencies to active features. Protect drafts on exit
+  and when a second edit follows a pending offline command.
+- Prefer Cloudflare R2 and direct signed uploads for new project-owned
+  object storage. Keep approved stores. Require server validation of the
+  exact bytes attached, safe retries, withdrawal and restore checks.
+- Simplified Flutter feature folders and added `NATIVE-STORAGE-001` for
+  device storage, migration and offline recovery. Use Drift over SQLite
+  for new structured offline data when needed.
+- Scoped project setup to owned services and moved scaffold checks to the
+  first stage that can run them. Shortened native and performance reading.
+
+### Fixed
+
+- Keep a single foreground loading owner through retries and release it
+  after a local queue commit. Preserve confirmation and the 500 ms hold.
+- Check Nuxt translation catalogs against web screens. Require native
+  screen evidence for recognized Flutter views, widgets,
+  shells and UI translations. Reject landscape or square samples labelled
+  as baseline Flutter phones.
+- Kept sensitive filters out of URLs, clarified cursor pagination and
+  shared security notification rules across API and client profiles.
+- Routed file redaction and request handling to the affected clients.
+  Shared audience and command verification now reach Flutter and Nuxt.
+- Distinguished separate queue effects, retained job failures and recovery
+  after missed realtime updates.
+- Invalidated dependent evidence after failed or repeated prerequisites,
+  including nested commands. Switching input hashes on or off can no longer
+  restore a superseded pass. Bound full release evidence to the candidate.
+
 ## [6.8.0] - 2026-12-17
 
 ### Changed

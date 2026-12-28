@@ -105,7 +105,7 @@ Every sensitive action needs:
 - field- and output-level filtering where full resource visibility is not
   allowed
 - an explicit allowed-state transition
-- a stable handled numeric denial code and safe recovery message
+- a documented denial outcome and safe recovery message
 - direct-request denial tests
 - warning telemetry and audit behavior when appropriate
 
@@ -138,14 +138,58 @@ Rules:
 - Permission assignment and removal follow the role/capability ownership,
   re-authentication, approval, separation-of-duty, expiry, and audit rules in
   `docs/permissions-matrix.md`.
-- A handled denial returns HTTP `200`, `success: false`, and its registered
-  non-zero code under Section 10.1. It is logged at `warn` without an exception
-  stack.
+- For owned first-party JSON endpoints, return handled denials under
+  Section 10.1 with HTTP `200`, `success: false` and a registered non-zero
+  numeric code. Log the denial at `warn` without an exception stack.
+  Preserve the documented status and response format for external providers,
+  files and other protocol exceptions.
 - Tests cover allowed and denied paths for wrong role, tenant, owner,
   relationship, state, capability, guessed identifier, stale session,
   impersonation, and direct requests that bypass the UI.
 
 Never rely on role alone, hidden buttons, client state, or unscoped record IDs.
+
+#### 11.2.1 Audience projection and identity redaction
+
+This section is the canonical contract for `UI-AUDIENCE-001`.
+
+Shared presentation components must remain permission-neutral. Reusing a list,
+filter, dashboard, activity viewer, selector, or detail composition never
+authorizes one audience to receive another audience's data or metadata. The
+server must project the response from the authenticated actor, authoritative
+scope, capabilities, relationships, and record state before the component
+renders it. Hiding, filtering or relabelling content in the client cannot
+enforce access.
+
+Apply that projection to the complete observable surface.
+
+- records and fields
+- actions, destinations, and enabled/disabled states
+- filter options, facets, suggestions, autocomplete values, and saved views
+- counts, totals, status summaries, badges, chart series, and empty/existence
+  messages
+- detail links, exports, downloads, print payloads, and notification targets
+
+Filter, facet, and suggestion catalogs must come from the same authorized scope
+as the result query and must be intersected with a registered safe vocabulary.
+Never send a global enum, identity directory, distinct-value query, or count and
+then rely on a shared component to remove inaccessible values. A value with no
+visible row can still disclose another scope's existence, actor class, state,
+or activity.
+
+Cross-boundary accountability may expose a bounded actor category only when the
+recorded action affected a resource the current actor may inspect. Unless a
+separate permission explicitly allows more, redact the external actor's ID,
+name, memberships, roles, contact details, session/correlation data,
+impersonation context, and unrelated activity. The project book must define the
+exact safe category label, redacted fields and detail/export behavior.
+Never infer them from a reusable component.
+
+Permission changes and scope switches must invalidate or refetch the complete
+projection. Discard late results from the old scope or permissions. Test the
+same shared component with different actors and scopes. Include direct
+requests that substitute filters or identifiers. Verify that records, options,
+counts, exports and drill-downs reveal no unauthorized data.
 
 ### 11.3 Security baseline
 
@@ -169,3 +213,46 @@ Never rely on role alone, hidden buttons, client state, or unscoped record IDs.
 - Review third-party scripts and load only necessary ones.
 - Audit permission changes, security overrides, impersonation, exports,
   financial changes, and destructive actions.
+
+### 11.4 Security-sensitive notifications
+
+For sensitive destinations, payout or receiving configuration, recovery
+channels, integration endpoints, protected authentication material and
+comparable resources, document and verify each obligation the project owns.
+
+- Define the exact fields and state transitions that trigger a notification.
+  Cosmetic labels, private memos and audience instructions trigger none unless
+  the product owner explicitly classifies the change as material.
+- Separate private operator memos from audience-visible instructions. Define
+  their schema limits, encryption, retention, read permission and projection
+  allowlist. Exclude them from end-user output, mutation and idempotency
+  responses, activity metadata, notifications, email, push, outbox and job
+  payloads, logs, traces, screenshots and test artifacts.
+- Define the closed set of recipient actors, scope, authoritative membership
+  and contact sources, resolution time, eligibility and whether the initiating
+  actor is included. Never infer recipients from a label or client-supplied scope.
+- Persist the redacted notification in the same transaction as the material
+  change. Use a transactional outbox for external delivery. Queue only opaque,
+  immutable IDs and reload current scope, recipients and safe display data
+  after commit.
+- Define the visibility window, expiry, retention, read and dismissal behavior,
+  session deduplication, global or feature-specific placement, localization,
+  accessibility announcement and safe deep link.
+- A toast, banner or pop-up displays the saved server notice and cannot be
+  its only record. Background refresh must never trigger the global blocking
+  loader or replace the current page on a transient failure.
+- Define retry and idempotency per channel. Use a per-recipient effect ledger
+  and deterministic provider key where supported. Document any crash window
+  after provider acceptance that prevents exactly-once delivery.
+- Trace the rule through `product-spec.md`, domain and module specs,
+  `api-contract.md`, `database-schema.md`, `permissions-matrix.md`,
+  `security-model.md`, `jobs-and-schedulers.md`, `ui-system.md`, screen and
+  flow contracts, `test-strategy.md`, production readiness, runbooks and
+  requirements traceability.
+- Test material and non-material changes, atomic notification and outbox writes,
+  scope and role denial, expiry, redaction, duplicates, retries, partial delivery
+  across recipients, each supported presentation and the deep-link destination.
+
+If material fields, recipient scope or source, delivery channels, visibility,
+privacy classification or provider guarantees are unclear, ask the product
+owner under Section 4.18 and pause only the work that depends on the answer.

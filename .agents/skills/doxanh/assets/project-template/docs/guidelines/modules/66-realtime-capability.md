@@ -149,6 +149,10 @@ loss/recovery semantics apply to either live transport.
 - Use dedicated realtime Redis Pub/Sub for low-latency fanout between gateway
   replicas. Its delivery is at-most-once: a disconnected gateway or client may
   miss a message.
+- If a gateway loses its Redis subscription, tell affected clients their data
+  is stale and require authorized resubscription and refetch when fanout
+  resumes, or close their sockets to trigger normal reconnect. Verify recovery
+  when the missed update is the last event.
 - Because the default recovery is reconnect, resubscribe, and refetch, do not
   add a replay store preemptively. When a workflow requires guaranteed event
   consumption or resume-from-cursor, define its durable log, retention,

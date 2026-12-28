@@ -21,6 +21,40 @@ Every server route must:
 6. map every expected outcome to the standard response contract
 7. emit structured completion or failure telemetry
 
+#### Shared date and time values
+
+For `TIME-PRESENTATION-001`, use the same contract fixtures in each
+participating web, Flutter and API project. Keep external contracts in
+their approved adapters. Local-only features need no API.
+
+| Meaning | First-party example | Rule |
+| --- | --- | --- |
+| Calendar date | `2026-12-28` | Preserve the day without timezone conversion. |
+| Wall-clock time | `14:30:00` | Preserve the clock fields without attaching a date. |
+| Local date and time | `2026-12-28 14:30:00` | The API resolves the target business zone. |
+| Instant | `2026-12-28T07:30:00Z` | Return instants in UTC. Convert once for display. |
+
+For user-entered local mutations, send only the applicable first three
+shapes. Use exact padding, ASCII digits, Gregorian dates and a 24-hour
+clock. Reject impossible values, overflow, `T`, `Z`, offsets, fractions
+and AM/PM. Never attach a device zone, submit a translated label or
+convert local input to UTC. For minute precision use `:00` on creation
+unless the contract specifies otherwise. Preserve existing seconds on
+an unchanged edit and define how a changed minute affects them.
+
+The owned API validates independently. A skipped or repeated local hour
+requires a handled result unless the contract explicitly disambiguates it.
+For example, `2026-03-08 02:30:00` resolves to `2026-03-07T19:30:00Z` in
+`Asia/Ho_Chi_Minh`. In `America/New_York` that local time is skipped and
+`2026-11-01 01:30:00` occurs twice. Reject `2026-02-30` in every zone.
+
+Where the API supplies presentation settings, use one validated
+`presentation_context` inside `data` with `timezone`, `date_time_format`,
+`default_locale`, `source` and supported preset and locale catalogs. Map
+each preset ID to date, time and combined formats on each client. Test
+the same order, precision and hour cycle with localized names and day
+periods. Keep machine values independent of the display language.
+
 #### 10.1.1 Request validation
 
 Zod is the required and only request-schema validation library. Nuxt/Nitro
@@ -238,8 +272,10 @@ HTTP/result rules:
 - Do not catch programmer defects and disguise them as handled business results.
 - Generate shared TypeScript and Dart envelope models or contract tests from the
   same API contract; do not hand-invent different client response shapes.
-- Nuxt and Flutter may localize by `code`; `message` remains the safe
-  human-readable server summary or fallback.
+- Nuxt and Flutter localize registered results and field errors by `code`
+  and validated parameters. Use a safe server `message` for display only
+  under the documented language and fallback policy. For unknown codes
+  keep the actual outcome and show a localized recovery message.
 - Clients treat HTTP `200` as transport completion, not application success.
   They proceed on the success path only when `success` is `true` and `code` is
   `0`.
@@ -255,6 +291,9 @@ SSE, health/metrics formats, provider-mandated webhook responses, and third-part
 callback contracts. Document every exception in `docs/api-contract.md`, including
 its content type, status behavior, error behavior, and client handling. An
 exception does not authorize an unrelated JSON endpoint to invent a new shape.
+For Section 10.9, owned JSON intent and finalization endpoints keep the
+application envelope. A direct storage transfer keeps the provider's HTTP
+status, headers and body. Never treat its success as application acceptance.
 Respect bodyless `HEAD`/`204`/`304` responses, conditional/range requests, and
 protocol-required headers; never attach an envelope where HTTP forbids a body.
 The handled-`200` convention is a deliberate first-party application contract,

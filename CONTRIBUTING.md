@@ -34,10 +34,15 @@ project roots, and symlink safety.
 - Major: incompatible paths, ownership, required profiles, or consumer update
   behavior.
 
-For every release, update `package.json`, `CHANGELOG.md`, and
-`.agents/skills/doxanh/assets/project-standards.json`,
-refresh the package fingerprints, run `make check`, commit one coherent
-release, and create the annotated `v<version>` tag.
+Keep the current version during development. Record pending changes under
+`Unreleased` in `CHANGELOG.md` and refresh the affected fingerprints.
+
+Increase the version only after the changes have been committed and
+successfully pushed. For an approved release, update `package.json` and
+`.agents/skills/doxanh/assets/project-standards.json` together, move the
+pending notes to the dated release entry and update `README.md`. Run
+`make check` before the release commit. Commit, push and create the
+annotated `v<version>` tag only when authorized.
 
 Never update the frozen semantic-baseline hash merely to make a failing check
 pass. Review the concatenated complete-edition diff and approve the semantic

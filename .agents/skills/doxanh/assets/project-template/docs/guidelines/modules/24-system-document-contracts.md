@@ -6,14 +6,19 @@ actually owns. `nuxt-api` owns the Nuxt/Nitro server implementation baseline;
 `nuxt-web` and `flutter-native` may instead consume a documented external API.
 Describe external contracts and trust boundaries without claiming ownership of
 their server, database, activity store, or deployment. PostgreSQL/Drizzle and
-server-process details below apply to the owned API/data profile. For an owned native database, chapter 32
-records the actual platform schema, fields, keys, indexes, migrations and
-read/write paths. Apply the data contracts below to that store using its own
-types and enforcement mechanisms. Mark server-only mechanisms inapplicable.
+server-process details below apply to the owned API/data profile.
+
+For an owned native database, chapter 32 records the actual platform schema,
+fields, keys, indexes, migrations and read/write paths. Apply the data contracts
+below using the store's own types and enforcement mechanisms. Mark server-only
+mechanisms inapplicable.
+
 For mixed ownership, qualify each DATA ID and source path by store and check
 each against its own schema. Chapter 37 links to these definitions and owns
-device retention, sync and recovery. Preferences or secure key storage alone
-do not activate a database chapter.
+device retention, sync and recovery. Follow
+[Section 9.7](53-flutter-native-profile.md#97-networking-storage-offline-and-security)
+for storage selection. Preferences or secure key storage alone do not activate
+a database chapter.
 
 `system-architecture.md` must include:
 
@@ -80,10 +85,15 @@ catalog and the project-specific decisions required by Section 10.1.4:
 | Integration | Provider/version/environment | Official contract source | Incoming/outgoing operation | Auth/signature and scope | Schema/adapter owner | Replay/idempotency and durable handoff | Limits/retry/reconciliation | Tests and evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-Link to the canonical product, security, data, job, and operational consumers;
-do not create a competing generic integration chapter. Active file APIs also
-map upload, validation, publication, access, retention, and deletion ownership
-to the lifecycle contract in Section 10.9.
+Link to the canonical product, security, data, job and operational consumers.
+Do not create a competing generic integration chapter.
+
+For each managed file kind, trace [Section 10.9](67-files-and-media-capability.md#109-files-and-media)
+through the existing chapters. Record the provider and environment boundaries
+in the architecture. Name the owners of upload, validation, publication and
+deletion in the API contract and specify transfer limits. Link to access and
+grant expiry rules, any owned DATA fields for the stable file reference and
+verified metadata, and the runbooks for retention, cleanup and recovery.
 
 Maintain one result-code registry for owned Doxanh API/command outcomes. A
 consumed external API documents its actual status/error semantics without
@@ -762,7 +772,7 @@ request-driven. Each event must define:
 
 Event meaning belongs here and must remain independent of a particular live
 transport. When realtime is inactive, record why, the activation trigger,
-candidate event IDs, and the owner/review date.
+any known candidate event IDs, and the owner/review date.
 
 When realtime is active, `realtime-protocol.md` must define the approved
 transport and its supported client contract instead of scattering it across
@@ -902,7 +912,8 @@ as HTTP and retain idempotency, transaction, audit, and result-code behavior.
 The gateway may handle transport-only operations such as heartbeat and
 subscription state; it must not duplicate domain business logic.
 
-`jobs-and-schedulers.md` must include:
+For project-owned BullMQ work, record the queue and job registries in
+`jobs-and-schedulers.md`. Include scheduler details only for scheduled jobs.
 
 Queue registry:
 
@@ -939,7 +950,9 @@ It must define:
 - deployment-safe scheduler synchronization
 
 `mobile-platform-contract.md` owns cross-platform and native integration
-behavior. Link to the Flutter engineering chapter for implementation details.
+behavior. Apply
+[Section 9.7](53-flutter-native-profile.md#97-networking-storage-offline-and-security)
+to local data and link to the Flutter engineering chapter for implementation details.
 For each supported target, specify the following where applicable.
 
 - API environments and supported versions, session refresh, account changes,

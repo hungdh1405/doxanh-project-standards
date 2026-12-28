@@ -54,26 +54,59 @@ forbidden until the product owner adds an explicit mapping.
 Use `PRODUCT-COPY-001` for every message the product authors for a person.
 Follow the same approved facts and glossary through web and native screens,
 accessible names and announcements, validation, confirmations, emails, push
-and in-app notifications, activity views, reports, downloads, and print.
+and in-app notifications, activity views, reports, exports, downloads and print.
 Include human-facing text supplied by services, content stores and generators.
-For presentation, use Section 8.10 on web and Section 9 on native clients.
-Use Section 12 for diagnostics.
+For `UI-COPY-001`, apply these meanings through Section 8.10 on web and
+Section 9.6 on Flutter. Section 12 owns diagnostics.
 
-- Identify the reader, what changed or needs attention, and the decision or
-  action they can take now. Start with the distinguishing fact. Remove a
-  sentence if the reader can still understand the outcome, decide and recover
-  safely without it. Do not fill optional text slots to match a template.
-- Use a familiar verb and the shortest unambiguous noun. Allow grammar and
-  tense to vary by language and channel. A command names the next action.
-  History states the verified outcome. A pending operation must not sound
-  complete. A failed response alone cannot establish whether a write applied.
+Keep approved product, legal and consent wording. Otherwise write directly
+to the reader in familiar language. Use sentence case where natural in that
+language. On unfamiliar screens and forms, give one short explanation of
+the purpose or next step near the decision. For example, under “Access
+permissions” write “Choose what each team member can view and change.”
+For a familiar task, lead with the task itself. Remove text that repeats a
+heading or describes an obvious control. Explain policy only when people
+need it to decide, consent or recover safely.
+
+Keep the same meaning from the action through confirmation, status and
+history. Only report success after the corresponding operation is verified.
+Offer retry only when repeating the action is safe. Use these examples only
+when the product supports the behavior.
+
+| Surface | What to communicate | Example |
+| --- | --- | --- |
+| Title and field | Name the task or object. Include units where needed. | “Delivery details”, “Weight (kg)” |
+| Action and confirmation | Use a verb for the immediate step. Name the target and effect before committing. | “Review changes” → “Save changes to this address?” → “Save changes” |
+| Validation | State the specific correction beside the field. | “Enter a quantity between 1 and 99.” |
+| Collection | Distinguish a first use from a query with no matches. Offer only available actions. | “No files yet” or “No files match your filters” with “Clear filters” |
+| Progress and history | Report the current stage or verified outcome. | “Saving…” → “Changes saved” |
+| Offline and pending | Distinguish lost connectivity, a local draft and a queued change. | “You’re offline”, “Draft saved on this device” or “Waiting to sync” |
+| Interrupted write | A missing response leaves the result uncertain. Check the same operation before retrying. | “We couldn’t confirm whether your changes were saved.” Offer “Check status” only if supported. |
+| Attachment | Separate transfer, validation and server acceptance. | “Uploading…” → “Checking file…” → “File attached” |
+
+- Use the canonical actor, scope, entity, state and action terms in every
+  locale. Map stable keys through the approved presentation registry.
+  Never humanize an unknown key. Show a localized unavailable state and
+  report the missing mapping. Keep database IDs and internal codes out of
+  product text unless the task explicitly requires an approved identifier.
+  Distinguish denied access and unavailable data from an empty result
+  without revealing restricted information.
+- Translate whole messages with named, typed values. Let each language
+  order them and choose plural forms. Format numbers and units for the
+  reader. Preserve the actual currency, amount and measurement. Use
+  `TIME-PRESENTATION-001` for dates. Test zero, one and multiple items.
+- Keep the visible label in the accessible name, preferably first. For
+  repeated “Edit” buttons add safe context, such as “Edit delivery address”.
+  Give icon-only controls a localized name. Associate instructions and
+  errors with the control. Announce each status change once.
 - Write one message per outcome on a surface. For validation, place the
   correction by its field. Preserve any accessible summary needed for
   navigation. Avoid repeating the same failure in a banner, toast and dialog.
   Do not announce success for an ordinary read. Keep a receipt or persistent
   status when the user needs proof, a reference or a follow-up action.
-- Give each input a persistent label. Omit placeholder text, sample values
-  and helper lines by default. Prefer an appropriate control, unit, mask or
+- Give each input a persistent label. Indicate required or optional fields
+  consistently. Keep useful guidance visible while typing. Omit placeholders
+  and sample values by default. Prefer an appropriate control, unit, mask or
   concise constraint. If a required format is still ambiguous, allow one
   short, locale-correct, non-personal example beside the field. Keep it
   accessible while typing. Never repeat it in another hint or submit it
@@ -84,11 +117,14 @@ Use Section 12 for diagnostics.
   values or substitutes for missing data. An approved tutorial or explicit
   demo can show clearly separated examples. Treat user-authored content as
   data and preserve its meaning.
-- Choose detail for the destination and audience. A notification preview
-  may require less detail than an authenticated view. Preserve necessary
-  consequences, units, deadlines, consent, accessibility and recovery.
-  Keep technical diagnostics out of end-user copy. Give a safe support
-  reference only where usable. Never promise an action the recipient lacks.
+- Choose detail for the destination and audience. Lead an email subject or
+  notification with the event or required action. Limit previews to safe
+  details. Preserve deadlines and consequences in the full message. Give
+  human-readable reports and exports clear headings, units and time context.
+  Preserve machine-readable identifiers and formats required by the contract.
+  Keep technical diagnostics and implementation details out of end-user
+  copy. Give a safe support reference only where usable. Never promise an
+  action the recipient lacks.
 - For a whole-system wording review, inventory the actual output paths by
   audience, channel, state and language. Trace each message to its owner and
   affected consumers, including shared keys and assembled text. Inspect final
@@ -100,6 +136,24 @@ Use Section 12 for diagnostics.
   value, trigger validation and reopen the saved result to distinguish them.
   Check that removing clutter leaves the label, instructions needed for
   recovery and accessible name intact.
+
+##### Locale and translation
+
+- Record supported language tags, default and fallback in `product-spec.md`.
+  Keep region and script where they distinguish translations. Honor a
+  supported explicit choice in its approved scope, then the resolved default.
+  Use browser or device preferences only where approved. Keep the active
+  language independent of the business timezone and format preset.
+- Resolve each message when rendered. Store stable codes and parameters
+  for errors and statuses. A language switch updates visible and spoken
+  labels, open dialogs, validation and formatted values together. Keep
+  safe input, selection and saved values intact. Never reinterpret an
+  unfinished entry in a new format or reuse another account's preference.
+- Use the recipient's approved locale for delivered content. If a catalog
+  fails to load, retain a usable supported language and offer retry. For
+  a missing message use the approved fallback translation or a localized
+  unavailable state. Report the gap. Never show a raw key or rely on
+  runtime fallback to pass catalog checks.
 
 ##### Domain, module, phase and traceability requirements
 

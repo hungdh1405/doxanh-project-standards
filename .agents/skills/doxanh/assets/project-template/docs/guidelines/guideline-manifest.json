@@ -6,10 +6,10 @@
   "entry_template_path": "docs/guidelines/entry-template.md",
   "agent_instructions_template_path": "docs/guidelines/AGENTS.template.md",
   "semantic_baseline": {
-    "sha256": "38232270e5249ed7ae6374212c75495a60ee6117c852f7ba5462b38696e9f969",
-    "bytes": 670402,
-    "lines": 11366,
-    "meaning": "Doxanh 6.8.0 scopes verification by risk, checks isolated cosmetic coverage, and binds independent checks to their inputs. Complete edition reviewed 2026-12-17 against the local 6.7.0 candidate."
+    "sha256": "d264df84fef802739cd91560b85abdc6ef351e9c243e5feee191b4d030bfa837",
+    "bytes": 701432,
+    "lines": 11853,
+    "meaning": "Unreleased changes cover file storage, offline recovery, UI, localization, date handling and verification. Reviewed against 6.8.0 on 2026-12-28."
   },
   "profiles": {
     "required": [
@@ -45,12 +45,14 @@
       "GDL-110"
     ],
     "dependencies": {
+      "GDL-062": ["GDL-070"],
       "GDL-065": [
         "GDL-064"
       ],
       "GDL-066": [
         "GDL-064"
-      ]
+      ],
+      "GDL-067": ["GDL-060", "GDL-070", "GDL-071"]
     },
     "rules": {
       "AGENT-DECISION-001": ["GDL-010", "GDL-110"],
@@ -59,7 +61,7 @@
       "API-CONTRACT-001": ["GDL-060", "GDL-070", "GDL-071"],
       "AI-GROUNDING-001": ["GDL-070", "GDL-080"],
       "PERF-EVIDENCE-001": ["GDL-090"],
-      "FILE-LIFECYCLE-001": ["GDL-060", "GDL-067", "GDL-070"],
+      "FILE-LIFECYCLE-001": ["GDL-067"],
       "VERIFY-SCOPE-001": [
         "GDL-080"
       ],
@@ -75,6 +77,7 @@
         "GDL-024",
         "GDL-025"
       ],
+      "NATIVE-STORAGE-001": [],
       "UI-VISUAL-001": [],
       "UI-DENSITY-001": [],
       "UI-AUDIENCE-001": [],
@@ -102,6 +105,9 @@
     "profile_rules": {
       "nuxt-web": {
         "ENTRY-SHARE-001": ["GDL-040"],
+        "API-CONTRACT-001": ["GDL-040", "GDL-042"],
+        "AUTH-SESSION-001": ["GDL-040", "GDL-042"],
+        "FILE-LIFECYCLE-001": ["GDL-040", "GDL-042"],
         "UI-VISUAL-001": [
           "GDL-050",
           "GDL-052"
@@ -144,7 +150,9 @@
           "GDL-052"
         ],
         "TIME-PRESENTATION-001": [
-          "GDL-042"
+          "GDL-021",
+          "GDL-042",
+          "GDL-060"
         ],
         "DATA-CONCURRENCY-001": [
           "GDL-051",
@@ -159,6 +167,7 @@
       },
       "nuxt-api": {
         "TIME-PRESENTATION-001": [
+          "GDL-021",
           "GDL-042",
           "GDL-060"
         ],
@@ -172,6 +181,9 @@
         ]
       },
       "flutter-native": {
+        "NATIVE-STORAGE-001": ["GDL-024", "GDL-053", "GDL-070"],
+        "API-CONTRACT-001": ["GDL-053"],
+        "AUTH-SESSION-001": ["GDL-053"],
         "LOG-DIAGNOSTICS-001": ["GDL-053"],
         "ENTRY-SHARE-001": ["GDL-053"],
         "FILE-LIFECYCLE-001": ["GDL-053"],
@@ -179,6 +191,7 @@
           "GDL-053"
         ],
         "UI-DENSITY-001": [
+          "GDL-023",
           "GDL-053"
         ],
         "UI-AUDIENCE-001": [
@@ -209,6 +222,7 @@
           "GDL-053"
         ],
         "TIME-PRESENTATION-001": [
+          "GDL-021",
           "GDL-053",
           "GDL-060"
         ],
@@ -263,7 +277,9 @@
       "rule_id": "UI-COPY-001",
       "implementation_details_forbidden": true,
       "policy_narration_forbidden_by_default": true,
+      "unfamiliar_task_guidance": "short-explanation",
       "complete_rendered_copy_review": true,
+      "visible_label_in_accessible_name": true,
       "examples_omitted_by_default": true,
       "fixture_content_forbidden": true,
       "canonical_actor_scope_vocabulary": true,
@@ -284,6 +300,7 @@
       "source_order": "safe-dismissal-secondary-primary",
       "phone_visual_order": "primary-secondary-safe-dismissal",
       "desktop_primary_position": "logical-inline-end",
+      "constrained_desktop_layout": "stack-in-source-order",
       "shared_phone_reversal_required": true,
       "page_local_reversal_forbidden": true,
       "long_single_task_form": "continuous-when-splitting-harms-task"
@@ -320,6 +337,7 @@
       "rule_ids": ["UI-COLLECTION-001", "UI-RESP-001", "UI-AUDIENCE-001", "UI-STATE-001"],
       "default_state_visibility": "exceptions-first",
       "first_phone_viewport": "primary-task-first",
+      "pagination_visibility": "when-navigation-available",
       "scoped_navigation": "persistent-and-explicit",
       "realtime_recovery": "reconnect-reauthorize-resubscribe-refetch",
       "subscription_authorization_matrix_required": true
@@ -494,7 +512,7 @@
         ]
       },
       "start_marker": "### 7.8.2 Shareable application entry points when required",
-      "end_before": "### 7.9 Day.js and Lodash"
+      "end_before": "### 7.9 Dates, times and utilities"
     },
     {
       "id": "GDL-042",
@@ -507,7 +525,7 @@
           "nuxt-api"
         ]
       },
-      "start_marker": "### 7.9 Day.js and Lodash",
+      "start_marker": "### 7.9 Dates, times and utilities",
       "end_before": "## 8. Nuxt web UI and UX system"
     },
     {

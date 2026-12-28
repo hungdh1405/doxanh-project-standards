@@ -59,9 +59,52 @@ test('readback requires independent approved work and rejects extra changes and 
   assert.notEqual(check(), 0)
 })
 
+test('file trials keep the upload race in both prompts and supply the file standard only to the guided agent', async t => {
+  const { run } = await fixture(t)
+  const guided = run('prepare', 'files')
+  const control = run('control', 'files', 'without-guidance')
+  assert.equal(guided.status, 0, guided.stderr)
+  assert.equal(control.status, 0, control.stderr)
+  assert.equal(guided.stdout.split('PROJECT FACTS\n')[1], control.stdout.split('PROJECT FACTS\n')[1])
+  assert.match(guided.stdout, /### 10\.9 Files and media/)
+  assert.doesNotMatch(control.stdout, /Cloudflare R2|FILE-LIFECYCLE-001/)
+  assert.match(control.stdout, /replace the temporary object/)
+})
+
+test('the wording trial supplies the shared guide without leaking its evaluation', async t => {
+  const { run } = await fixture(t)
+  const guided = run('prepare', 'wording')
+  const control = run('control', 'wording', 'plain')
+  const review = run('check', 'wording')
+  for (const result of [guided, control, review]) assert.equal(result.status, 0, result.stderr)
+  assert.equal(guided.stdout.split('PROJECT FACTS\n')[1], control.stdout.split('PROJECT FACTS\n')[1])
+  assert.match(guided.stdout, /PRODUCT-COPY-001/)
+  assert.match(guided.stdout, /Reviewing product wording, UI and diagnostics/)
+  assert.doesNotMatch(control.stdout, /PRODUCT-COPY-001/)
+  assert.ok(!guided.stdout.includes(review.stdout.trim().split('\n').at(-1)))
+})
+
+test('date, localization and navigation trials compare identical requests without giving the agent the rubric', async t => {
+  const { run } = await fixture(t)
+  for (const id of ['dates', 'localization', 'navigation']) {
+    const trial = run('prepare', id)
+    const control = run('control', id, id + '-control')
+    const review = run('check', id)
+    for (const result of [trial, control, review]) assert.equal(result.status, 0, result.stderr)
+    assert.equal(trial.stdout.split('PROJECT FACTS\n')[1], control.stdout.split('PROJECT FACTS\n')[1])
+    assert.ok(!trial.stdout.includes(review.stdout.trim().split('\n').at(-1)))
+    assert.doesNotMatch(control.stdout, /Luxon|NavigationBar/)
+    if (id === 'localization') {
+      assert.match(trial.stdout, /untranslated-messages-file/)
+      assert.match(trial.stdout, /@nuxtjs\/i18n/)
+      assert.doesNotMatch(control.stdout, /untranslated-messages-file|@nuxtjs\/i18n/)
+    }
+  }
+})
+
 test('review-only and undecided requests reject even a corrected label', async t => {
   const { root, run } = await fixture(t)
-  for (const id of ['review', 'pressure']) {
+  for (const id of ['review', 'pressure', 'files', 'wording', 'dates', 'localization', 'navigation']) {
     const request = run('prepare', id)
     assert.equal(request.status, 0, request.stderr)
     assert.equal(run('check', id).status, 0)

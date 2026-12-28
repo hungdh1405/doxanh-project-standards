@@ -35,8 +35,8 @@ Before UI or schema design, define:
 
 - Use real or domain-realistic content.
 - Write mobile wireframes first.
-- Create one canonical Section 8.9 file for each important screen instead of
-  accumulating unrelated screens in a role document.
+- Give each important screen one contract using Section 8.9 for web or
+  the native adaptation in Section 9.6.
 - Define every important interaction target and destination.
 - Complete content/control, data-dependency, state, and responsive matrices;
   complete table/list and form matrices when applicable.
@@ -52,9 +52,9 @@ Before UI or schema design, define:
   do not accept a generic SaaS or AI visual default.
 - Persist the approved master design system.
 - Define the approved project's primary tokens, navigation and light/dark
-  mappings. Green and sidebar are baseline defaults only when an approved
-  design is absent; differing approved colors or navigation need no new ADR.
-- Map shadcn-vue components to product patterns.
+  mappings. Fill gaps using the relevant web or native defaults in Sections
+  8 and 9. Existing approved colors and navigation need no new ADR.
+- Map product patterns to shadcn-vue on web and native widgets on Flutter.
 - Approve the master layouts, page templates, and one representative vertical
   slice before designing many screens.
 
@@ -391,10 +391,10 @@ requests and other heavy foreground work:
 - Retries and token refresh must have one documented owner. Prefer one outer
   user-operation lease across all internal attempts; never count both a public
   wrapper and its interceptor for the same request.
-- Default user-initiated client API requests participate. `noLoading: true` is
-  an explicit escape hatch only for approved background refresh, prefetch,
-  telemetry, heartbeat, or realtime recovery. It must not hide work that blocks
-  the user's requested outcome.
+- User-initiated API requests participate by default. Reserve `noLoading: true`
+  for approved background refresh, prefetch, telemetry, heartbeat, realtime
+  recovery or background sync under Section 9.7. Keep pending and failed
+  commands visible. Never hide work that blocks the user's requested outcome.
 - `silent` feedback and `noLoading` are independent policies: suppressing a
   toast must not silently suppress the blocking indicator.
 - Heavy parsing, export, import preparation, cryptography, or device work that
@@ -413,9 +413,11 @@ requests and other heavy foreground work:
 
 The overlay does not replace content-state modeling. A page still renders its
 appropriate initial, refreshing, data, empty, handled failure, unexpected
-failure, stale, and offline states. Use a local `Skeleton`, inline progress, or
-refresh status when content can remain safely usable; use the global overlay
-when interaction must be blocked.
+failure, stale, and offline states. Local skeletons and inline status can
+show what is changing. They do not exempt user-initiated requests from the
+full-screen default. Keep any supported cancellation action reachable inside
+the overlay and announce the current step once. Restore useful focus after
+the final hold, taking account of navigation and validation errors.
 
 The generated `docs/ui-system.md`, `docs/engineering-standards.md`,
 `docs/source-file-guide.md`, `docs/test-strategy.md`, and, when active,
@@ -442,9 +444,10 @@ The mandatory sequence is:
    safe attempted values, and return focus to the invoking control
 4. on explicit confirmation, close/settle the dialog, acquire one Section 6.6
    blocking-activity lease, and execute the mutation exactly once
-5. map the response envelope, show the documented success/handled-failure
-   feedback, refresh authoritative data, and release loading on every terminal
-   path
+5. release loading on every terminal path. For online commands, map the
+   documented response, show the outcome and refresh authoritative data.
+   For approved offline commands, follow Section 9.7. Confirm the intent
+   once. Delivering the same command later requires no second dialog.
 
 Confirmation-dialog content must:
 

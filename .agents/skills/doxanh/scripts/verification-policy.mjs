@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { pathOK, planUI, verifyUI } from './ui-composition-policy.mjs'
+import { pathOK, planUI, verifyUICases } from './ui-composition-policy.mjs'
 
 const fullTriggers = new Set([
   'explicit-request', 'initial-release-or-missing-baseline',
@@ -44,12 +44,13 @@ function proofBinding(input, check, ui, expanded) {
     const contracts = rendered.map(screen => screen.contract_digest)
     return { ...whole, check_digest: digest([check, contracts, input.bindings.environment]) }
   }
-  if (input.mode !== 'changed' || input.release || check.binding !== 'content'
-    || !check.inputs || check.depends_on?.length || expanded.get(check.id).size
-    || check.browser_runs.length) return whole
+  if (check.binding !== 'content' || !check.inputs || check.depends_on?.length
+    || expanded.get(check.id).size || check.browser_runs.length) return whole
+  const independent = { ...whole, independent: true }
+  if (input.mode !== 'changed' || input.release) return independent
   const hashes = check.inputs.map(path => input.input_digests?.[path])
-  if (!hashes.every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/u.test(hash))) return whole
-  return { check_digest: digest([check, hashes]), required: ['context'] }
+  if (!hashes.every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/u.test(hash))) return independent
+  return { check_digest: digest([check, hashes]), required: ['context'], independent: true }
 }
 
 /**
@@ -121,18 +122,6 @@ export function planVerification(input) {
   function browserAllowed(check) {
     return check.browser_runs.every(run => run.coverage === 'ui-ux' || run.project === primary || additional.get(run.project)?.checks.includes(check.id))
   }
-  // Validate the entire catalog, including excluded commands: future selection
-  // must not uncover a dangling dependency or an infinite prerequisite loop.
-  const visited = new Set()
-  function visit(id, chain = []) {
-    requireThat(checks.has(id), `unknown check ${id}`)
-    requireThat(!chain.includes(id), `dependency cycle: ${[...chain, id].join(' -> ')}`)
-    if (visited.has(id)) return
-    for (const dependency of checks.get(id).depends_on ?? []) visit(dependency, [...chain, id])
-    visited.add(id)
-  }
-  checks.forEach(check => visit(check.id))
-
   const expanded = new Map()
   function expand(id, chain = []) {
     requireThat(checks.has(id), `unknown expanded check ${id}`)
@@ -153,10 +142,24 @@ export function planVerification(input) {
   }
   checks.forEach(check => expand(check.id))
 
+  // A prerequisite wrapper must finish all its children first. They still
+  // need independent selection so a wrapper cannot expand the task's scope.
+  function prerequisites(id) {
+    return (checks.get(id).depends_on ?? []).flatMap(key => [key, ...(expanded.get(key) ?? [])])
+  }
+  const ordered = new Set()
+  function visit(id, chain = []) {
+    requireThat(checks.has(id), `unknown check ${id}`)
+    requireThat(!chain.includes(id), `dependency cycle: ${[...chain, id].join(' -> ')}`)
+    if (ordered.has(id)) return
+    for (const dependency of prerequisites(id)) visit(dependency, [...chain, id])
+    ordered.add(id)
+  }
+
   const selected = new Map()
   function select(id, reason, originKind) {
+    visit(id)
     const check = checks.get(id)
-    requireThat(check, `unknown check ${id}`)
     requireThat(check.phase === 'verify' || input.release, `${id}: ${check.phase} requires release context`)
     requireThat(browserAllowed(check), `${id}: secondary-browser functional coverage needs its own browser-specific trigger; split aggregate commands`)
     requireThat(!(originKind === 'documentation' && !['documentation', 'static'].includes(check.kind)), `documentation cannot select ${check.kind} check ${id}`)
@@ -235,15 +238,29 @@ export function planVerification(input) {
 
   const evidence = input.evidence ?? []
   requireThat(Array.isArray(evidence), 'evidence must be an array')
-  const planned = [...selected].map(([id, reasons]) => {
+  // Also validate the excluded catalog for dangling dependencies and cycles.
+  checks.forEach(check => visit(check.id))
+  const passedAt = new Map()
+  const planned = [...ordered].filter(id => selected.has(id)).map(id => {
     const check = checks.get(id)
+    const reasons = selected.get(id)
     // The context fingerprint includes toolchain, environment/config and fixtures
     // as applicable. Missing proof is never replaced with a timestamp or Git SHA.
-    const { check_digest, required } = proofBinding(input, check, ui, expanded)
-    const latest = evidence.findLast(row => row.check === id
-      && nonempty(row.bindings?.content) && row.check_digest === check_digest
-      && required.every(key => nonempty(input.bindings[key]) && row.bindings[key] === input.bindings[key]))
-    const reusable = latest?.status === 'passed'
+    const { check_digest, required, independent } = proofBinding(input, check, ui, expanded)
+    const applies = row => row.check === id
+      && nonempty(row.bindings?.content)
+      && (input.mode !== 'full' || !input.release || row.bindings.revision === input.release.candidate)
+      && required.every(key => nonempty(input.bindings[key]) && row.bindings[key] === input.bindings[key])
+    const latest = evidence.findLastIndex(row => row.check_digest === check_digest && applies(row))
+    const proof = evidence[latest]
+    // Switching input hashes on or off changes the digest. A later non-pass
+    // on the current tree or the tree that supplied the proof still counts.
+    const superseded = independent && proof && evidence.some((row, index) => index > latest
+      && row.status !== 'passed' && applies(row)
+      && (row.bindings.content === input.bindings.content || row.bindings.content === proof.bindings.content))
+    const reusable = proof?.status === 'passed' && !superseded
+      && prerequisites(id).every(key => (passedAt.get(key) ?? Infinity) < latest)
+    if (reusable) passedAt.set(id, latest)
     return { ...check, check_digest, reasons: [...reasons], action: reusable ? 'reuse' : 'run' }
   })
   if (input.requested_checks !== undefined) {
@@ -267,7 +284,7 @@ export function planVerification(input) {
       for (const key of [id, ...expanded.get(id)]) {
         requireThat(!executing.has(key), `requested commands repeat check ${key}`)
         requireThat(missing.has(key), `requested commands rerun reusable evidence: ${key}`)
-        for (const dependency of checks.get(key).depends_on ?? []) {
+        for (const dependency of prerequisites(key)) {
           requireThat(!missing.has(dependency) || executing.has(dependency),
             `${dependency} must run before ${key}`)
         }
@@ -276,6 +293,8 @@ export function planVerification(input) {
     }
     requireThat(executing.size === missing.size, 'requested commands omit required missing evidence')
   }
+  // Include nested rendered commands only after independent selection has been validated.
+  ui.checks = [...new Set(ui.checks.flatMap(id => [id, ...expanded.get(id)]))]
   return {
     schema_version: 3, mode: input.mode, selected: planned, ui,
     browser_policy: input.browser_policy ?? null,
@@ -287,25 +306,29 @@ export function planVerification(input) {
   }
 }
 
+/** Always derive command freshness from the supplied export before checking UI artifacts. */
+export async function verifyUI(input, artifactRoot) {
+  return verifyUICases(input, artifactRoot, planVerification(input))
+}
+
 // Agent discovery links can point through another link to the pinned snapshot.
 // Compare physical paths so direct invocation never silently skips verification.
 const entry = process.argv[1]
 if (entry && existsSync(entry) && realpathSync(entry) === realpathSync(new URL(import.meta.url))) {
   try {
     if (process.argv[2] === '--help') {
-      console.log('Usage: node verification-policy.mjs <project-export.json> [--ui-complete <artifact-directory>]\nContract: GDL-080 sections 13.6.1 and 13.7.2. Planning never runs tests. --ui-complete checks artifact and review records. It reports not_applicable for an empty screen scope. Only scope_complete covers selected UI cases.')
+      console.log('Usage: node verification-policy.mjs <project-export.json> [--ui-complete <artifact-directory>]\nContract: GDL-080 sections 13.6.1 and 13.7.2. Planning never runs tests. --ui-complete checks rendered commands, artifacts and review records. It reports not_applicable for an empty screen scope. Only scope_complete covers selected UI cases.')
     }
     else {
       if (!process.argv[2]) throw new Error('supply the project scope-plan JSON or --help')
       requireThat(process.argv.length === 3 || (process.argv.length === 5 && process.argv[3] === '--ui-complete'), 'invalid arguments; use --help')
       const input = JSON.parse(await readFile(resolve(process.argv[2]), 'utf8'))
-      const plan = planVerification(input)
       if (process.argv[3] === '--ui-complete') {
         requireThat(nonempty(process.argv[4]), '--ui-complete requires an artifact directory')
         const completion = await verifyUI(input, process.argv[4])
         console.log(JSON.stringify(completion, null, 2))
         if (!['scope_complete', 'not_applicable'].includes(completion.status)) process.exitCode = 1
-      } else console.log(JSON.stringify(plan, null, 2))
+      } else console.log(JSON.stringify(planVerification(input), null, 2))
     }
   }
   catch (error) {

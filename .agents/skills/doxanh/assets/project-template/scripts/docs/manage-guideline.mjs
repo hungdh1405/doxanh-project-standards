@@ -169,7 +169,9 @@ function validateManifestShape() {
     rule_id: 'UI-COPY-001',
     implementation_details_forbidden: true,
     policy_narration_forbidden_by_default: true,
+    unfamiliar_task_guidance: 'short-explanation',
     complete_rendered_copy_review: true,
+    visible_label_in_accessible_name: true,
     examples_omitted_by_default: true,
     fixture_content_forbidden: true,
     canonical_actor_scope_vocabulary: true,
@@ -202,6 +204,7 @@ function validateManifestShape() {
     source_order: 'safe-dismissal-secondary-primary',
     phone_visual_order: 'primary-secondary-safe-dismissal',
     desktop_primary_position: 'logical-inline-end',
+    constrained_desktop_layout: 'stack-in-source-order',
     shared_phone_reversal_required: true,
     page_local_reversal_forbidden: true,
     long_single_task_form: 'continuous-when-splitting-harms-task',
@@ -257,6 +260,7 @@ function validateManifestShape() {
     rule_ids: ['UI-COLLECTION-001', 'UI-RESP-001', 'UI-AUDIENCE-001', 'UI-STATE-001'],
     default_state_visibility: 'exceptions-first',
     first_phone_viewport: 'primary-task-first',
+    pagination_visibility: 'when-navigation-available',
     scoped_navigation: 'persistent-and-explicit',
     realtime_recovery: 'reconnect-reauthorize-resubscribe-refetch',
     subscription_authorization_matrix_required: true,
@@ -599,22 +603,37 @@ function validateUiChoiceControlContract(source) {
 
 function validateUiCopyAndDensityContracts(source) {
   const errors = []
+  const wordingStart = source.indexOf('##### Product wording across channels')
+  const wordingEnd = source.indexOf('##### Domain, module, phase and traceability requirements')
   const copyStart = source.indexOf('### 8.10 UI copy and content')
   const copyEnd = source.indexOf('### 8.11 Feedback surfaces')
   const densityStart = source.indexOf('### 8.3 Compact component policy')
   const densityEnd = source.indexOf('### 8.4 Tailwind is layout-only')
-  if (copyStart < 0 || copyEnd < 0) {
+  if (wordingStart < 0 || wordingEnd <= wordingStart) {
+    errors.push('Shared product wording section is missing')
+  }
+  else {
+    const wording = source.slice(wordingStart, wordingEnd).replace(/\s+/gu, ' ')
+    for (const token of [
+      '`PRODUCT-COPY-001`',
+      '`UI-COPY-001`',
+      'unfamiliar screens and forms',
+      'visible label in the accessible name',
+      'Never humanize an unknown key',
+      'Keep database IDs and internal codes out of product text',
+    ]) {
+      if (!wording.includes(token)) errors.push(`Shared product wording is missing ${token}`)
+    }
+  }
+  if (copyStart < 0 || copyEnd <= copyStart) {
     errors.push('UI copy section is missing')
   }
   else {
-    const copy = source.slice(copyStart, copyEnd)
+    const copy = source.slice(copyStart, copyEnd).replace(/\s+/gu, ' ')
     for (const token of [
       '`UI-COPY-001`',
-      'Product UI is not documentation.',
-      'not the policy rationale or system mechanism',
+      'Section 4.7',
       'canonical actor, scope, entity, state, and action labels',
-      'Never humanize an unknown',
-      'Do not expose database IDs, tokens, queue names, field keys, or internal status',
       'review every affected rendered title',
     ]) {
       if (!copy.includes(token)) errors.push(`UI copy contract is missing ${token}`)
@@ -639,17 +658,22 @@ function validateUiCopyAndDensityContracts(source) {
 
 function validateUiAudienceProjectionContract(source) {
   const errors = []
-  const audienceStart = source.indexOf('### 8.8.3 Audience separation and management information architecture')
-  const audienceEnd = source.indexOf('### 8.8.4 Long collections, categorized discovery, and stable item anatomy')
-  if (audienceStart < 0 || audienceEnd < 0) {
-    return ['UI audience-separation section is missing']
+  const webStart = source.indexOf('### 8.8.3 Audience separation and management information architecture')
+  const webEnd = source.indexOf('### 8.8.4 ')
+  if (webStart < 0 || webEnd <= webStart || !source.slice(webStart, webEnd).includes('[Section 11.2.1]')) {
+    errors.push('UI audience-separation section must reference Section 11.2.1')
   }
-  const audience = source.slice(audienceStart, audienceEnd)
+  const audienceStart = source.indexOf('#### 11.2.1 Audience projection and identity redaction')
+  const audienceEnd = source.indexOf('### 11.3 Security baseline')
+  if (audienceStart < 0 || audienceEnd <= audienceStart) {
+    return [...errors, 'Shared UI audience-projection section is missing']
+  }
+  const audience = source.slice(audienceStart, audienceEnd).replace(/\s+/gu, ' ')
   for (const token of [
     '`UI-AUDIENCE-001`',
     'Shared presentation components must remain permission-neutral.',
     'complete observable surface',
-    'same authorized scope\nas the result query',
+    'same authorized scope as the result query',
     'Cross-boundary accountability may expose a bounded actor category only when',
     "redact the external actor's ID",
     'direct requests that substitute filters or identifiers',
@@ -845,24 +869,54 @@ function taskText(id, source, rules, explicitModules, taskProfiles) {
     return source.slice(from, to)
   }
   if (id === 'GDL-010' && rules.has('AGENT-DECISION-001')) return section('### 3.8 ')
+  if (id === 'GDL-090' && rules.has('PERF-EVIDENCE-001')) return section('### 14.6 ')
+  if (id === 'GDL-042' && !taskProfiles.has('nuxt-web') && rules.has('TIME-PRESENTATION-001')) {
+    return section('### 7.9 ', '#### Nuxt web presentation') + section('### 7.11 ')
+  }
   if (explicitModules.size) return source
   const ui = [...rules].some(rule => rule.startsWith('UI-'))
-  if (ui && id === 'GDL-030') return section('### 6.6 ')
-  if (ui && id === 'GDL-051') return section(null, '### 8.9 Screen definition template')
-  if (id !== 'GDL-080') return source
-
-  const common = new Set(['AGENT-DECISION-001', 'VERIFY-SCOPE-001', 'VERIFY-CLAIM-001', 'PRODUCT-COPY-001'])
-  const feature = [...rules].some(rule => !common.has(rule) && !rule.startsWith('UI-'))
   const web = taskProfiles.has('nuxt-web')
-  const nativeOnly = taskProfiles.has('flutter-native') && !web && !taskProfiles.has('nuxt-api')
-  const apiOnly = taskProfiles.has('nuxt-api') && !web
+  const api = taskProfiles.has('nuxt-api')
+  const nativeOnly = taskProfiles.has('flutter-native') && !web && !api
+  if (id === 'GDL-021' && rules.has('TIME-PRESENTATION-001') && !ui
+    && !rules.has('PRODUCT-COPY-001') && !rules.has('DOC-BOOK-001')) {
+    return section('##### Locale and translation', '##### Domain, module, phase')
+  }
+  if (id === 'GDL-040' && !rules.has('ENTRY-SHARE-001')) {
+    return section('### 7.3 ', '### 7.5 ') + section('### 7.7 ', '### 7.8.1 ')
+  }
+  if (id === 'GDL-042' && !rules.has('TIME-PRESENTATION-001')) return section('### 7.10 ')
+  if (id === 'GDL-110' && nativeOnly) {
+    return section(null, '#### shadcn-vue skill setup') + section('### 17.2 ')
+  }
+  if (id === 'GDL-024' && rules.has('NATIVE-STORAGE-001') && !rules.has('DATA-DOC-001')) {
+    return section(null, '`system-architecture.md` must include') + section('`mobile-platform-contract.md` owns')
+  }
+  if (id === 'GDL-053' && !ui && rules.has('NATIVE-STORAGE-001')) {
+    return section(null, '### 9.5 ') + section('#### 9.5.2 ', '### 9.9 ')
+  }
+  if (ui && id === 'GDL-030') return section('### 6.3 ', '### 6.4 ') + section('### 6.6 ')
+  if (ui && id === 'GDL-051') return section(null, '### 8.9 Screen definition template')
+  const common = new Set(['AGENT-DECISION-001', 'VERIFY-SCOPE-001', 'VERIFY-CLAIM-001', 'PRODUCT-COPY-001'])
+  const features = [...rules].filter(rule => !common.has(rule) && !rule.startsWith('UI-'))
+  if (id === 'GDL-060' && !api && features.length === 1 && features[0] === 'TIME-PRESENTATION-001') {
+    return section('#### Shared date and time values', '#### 10.1.1 ')
+  }
+  if (id !== 'GDL-071' && id !== 'GDL-080') return source
+  const filesOnly = features.length === 1 && features[0] === 'FILE-LIFECYCLE-001'
+  if (id === 'GDL-071') return filesOnly ? section('### 12.6 ', '### 12.7 ') : source
+
+  const feature = features.length > 0
+  const nativeData = nativeOnly && features.some(rule => rule === 'NATIVE-STORAGE-001' || rule.startsWith('DATA-'))
+  const apiOnly = api && !web
   return [
     section(null, '#### 13.1.1 '),
     rules.has('AI-GROUNDING-001') && section('#### 13.1.1 ', '#### 13.1.2 '),
-    !nativeOnly && feature && apiOnly && section('### 13.2 ', '#### Browser workflow rules'),
-    !nativeOnly && feature && apiOnly && section('#### Direct API automation rules', '#### Accessibility automation'),
-    !nativeOnly && feature && apiOnly && section('### 13.4 ', '### 13.6 '),
-    !nativeOnly && !apiOnly && (feature || (ui && web)) && section('### 13.2 ', feature ? '### 13.6 ' : '### 13.4 '),
+    nativeData && section('### 13.4 ', '#### Server databases and queues'),
+    feature && apiOnly && section('### 13.2 ', '#### Browser workflow rules'),
+    feature && apiOnly && section('#### Direct API automation rules', '#### Accessibility automation'),
+    !nativeOnly && !apiOnly && (feature || (ui && web)) && section('### 13.2 ', '### 13.4 '),
+    feature && !nativeOnly && !(filesOnly && web && !api) && section('### 13.4 ', filesOnly ? '### 13.5 ' : '### 13.6 '),
     ui && section('### 13.6 ', '### 13.7 '),
     section('#### 13.7.2 ', '##### Executable selection guard'),
     rules.has('VERIFY-SCOPE-001') && section('##### Executable selection guard', '#### 13.7.3 '),

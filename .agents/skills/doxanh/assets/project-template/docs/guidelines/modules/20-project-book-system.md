@@ -477,13 +477,16 @@ order. When none exist, link directly to the next chapter and record the
 family decision on the cover. Do not generate a dummy domain or a link to a
 missing index.
 
-Default reading paths:
+Build the following reading paths from active profiles and chapters. Skip N/A
+stubs in these paths but keep them in the chapter table and book navigation.
+Include chapter `32` for Flutter only when the app owns a native database
+under Section 4.9. Include `38` only for an approved live transport.
 
 - Product review: `00 -> 10 -> 11 -> 12 -> 13 -> 14 -> 15`, then `16` when commercial access is active.
 - UI/UX review: `00 -> 10 -> 11 -> 20 -> 21 -> 22 -> 23 -> 24`
-- Web development: `00 -> 10 -> 13 -> 30 -> 31 -> 32 -> 34 -> 39 -> 38 -> 40 -> 45 -> 42 -> 43` when realtime is active; otherwise omit `38`.
-- API development: `00 -> 10 -> 13 -> 30 -> 31 -> 32 -> 33 -> 34 -> 39 -> 40 -> 45 -> 42 -> 43`; omit N/A database/activity chapters and add active capability contracts.
-- Flutter development: `00 -> 10 -> 11 -> 20 -> 21 -> 23 -> 30 -> 31 -> 33 -> 34 -> 37 -> 41 -> 42 -> 43 -> 45`, and `38` when realtime is active; web implementation chapters apply only when the project also owns web UI.
+- Web development: `00 -> 10 -> 11 -> 13 -> 20 -> 21 -> 23 -> 30 -> 31 -> 32 -> 33 -> 34 -> 39 -> 38 -> 40 -> 45 -> 42 -> 43`.
+- API development: `00 -> 10 -> 13 -> 30 -> 31 -> 32 -> 33 -> 34 -> 39 -> 40 -> 45 -> 42 -> 43` plus active capability contracts.
+- Flutter development: `00 -> 10 -> 11 -> 20 -> 21 -> 23 -> 30 -> 31 -> 32 -> 33 -> 34 -> 37 -> 38 -> 41 -> 42 -> 43 -> 45`.
 - Security review: `10 -> 31 -> 32 -> 33 -> 34 -> 39 -> 35 -> 36 -> 38 -> 44`
 - Activity/audit review: `10 -> 13 -> 31 -> 32 -> 33 -> 34 -> 39 -> 43 -> 44 -> 51`
 - Realtime review: `10 -> 30 -> 31 -> 33 -> 34 -> 35 -> 38 -> 43 -> 44 -> 51`

@@ -54,7 +54,7 @@ host SDK, emulator/device, signing prerequisites and native commands instead.
 - generated Docker/Compose/Make files and the responsibility of each
 - local service graph, optional profiles, health dependencies, URLs, ports, and
   service-name DNS
-- conditional realtime gateway/realtime Redis profile, WSS/local TLS policy,
+- for an owned WebSocket gateway, its Redis role, WSS/local TLS policy,
   connection ticket setup, health, logs, and cross-replica smoke workflow
 - project-private and optional external shared networks, membership, ownership,
   and setup/removal behavior
@@ -75,15 +75,17 @@ must define:
 
 - Flutter/Dart version and channel
 - layered views/view-models, repositories/services, and optional use cases
-- dependency injection, navigation, state, models, networking, storage, and
-  result/error contracts
-- `AppMasterPage`/`AppMasterLayout`, Riverpod loading leases, the root blocking
-  overlay, Dio/Retrofit integration, `noLoading` policy, and 500 ms release hold
+- selected packages and their consumers, dependency injection, navigation,
+  state, models, active data sources and result/error contracts
+- `AppMasterPage`/`AppMasterLayout`, Back and draft protection, a single owner
+  per Riverpod loading lease, the root blocking overlay and 500 ms release
+  hold. Include Dio/Retrofit integration and `noLoading` policy when using HTTP
 - native create/update/delete confirmation-dialog composition, copy,
   accessibility, cancel/focus behavior, and mutation handoff
 - code-generation policy and generated-file ownership
 - adaptive behavior based on available constraints, not device-type checks
-- localization, accessibility, motion, privacy, and offline rules
+- locale selection, ARB checks, date presets and timezone handling where
+  applicable, accessibility, motion, privacy and offline rules
 - source layout, formatting, analysis, tests, builds, and signing boundaries
 
 `source-file-guide.md` describes observed paths, not aspirational folders. For
@@ -96,9 +98,9 @@ each important responsibility it names:
 - relevant tests
 - first reading point
 
-It must identify the actual Nuxt and Flutter master-layout components, global
-loading controllers/overlays, request adapters/interceptors, and the approved
-entry point through which feature code starts blocking heavy work.
+For each active client, identify the master-layout components, global loading
+controller and overlay, any request adapters or interceptors and the approved
+entry point for blocking work.
 
 For a new scaffold it may begin as proposed, but regenerate it from actual
 source once files exist.
@@ -113,13 +115,16 @@ Inactive services, transports, and clients do not create test obligations.
 - formatting, lint, type, generated-code, dependency, and secret checks
 - unit tests
 - Vue component and Flutter widget tests
-- blocking-activity controller, request-adapter/interceptor, overlay,
-  accessibility, timeout/cancellation, ten-operation concurrency, retry, and
-  `noLoading` tests on every active client platform
-- `TIME-PRESENTATION-001` source checks and focused tests covering direct raw
-  rendered temporal values, browser/component-local formatting, raw fallback
-  after formatter failure, scope/system presentation precedence, and localized
-  invalid output
+- `PRODUCT-COPY-001` checks for affected languages and destinations under
+  Section 4.7. Compare rendered messages, report headings and exported
+  values with the same controlled outcome. For UI, include visible and
+  spoken labels, first-use guidance and recovery under Section 13.6.1
+- blocking-activity controller, overlay, accessibility, timeout/cancellation
+  and ten-operation concurrency on each active client. Where requests are
+  used, test the adapter or interceptor, retries and `noLoading`
+- `TIME-PRESENTATION-001` source checks and focused tests under Section 13.1
+  using the shared Section 10.1 values. Cover locale changes, context
+  precedence, raw display fallbacks and formatting outside the adapter
 - create/update/delete confirmation-dialog tests covering validation order,
   exact target/scope copy, cancel/dismiss with no write, one confirmed command,
   focus return, bulk scope, duplicate prevention, and loading handoff
@@ -196,7 +201,9 @@ ordinary application logs.
 - deploy order, rollback threshold, and rollback compatibility
 - smoke results and final go/no-go decision
 
-`production-readiness.md` is the durable operating contract. It must define:
+`production-readiness.md` covers only the processes, infrastructure and
+integrations the project operates. Document external dependencies at the
+service boundary. Include the applicable items below.
 
 - runtime processes and dependency topology
 - production container targets, registry/tag/digest policy, non-root identity,
@@ -316,21 +323,28 @@ Every high-risk workflow must align across API, data, permission, security,
 activity tag/record, event/job, idempotency, failure, audit, and recovery
 contracts.
 
-Before Gate 3 approval, `docs:data:check` must pass when an owned database schema
-is active. At least one representative high-risk workflow traces through its
-applicable owned DATA table/fields, TX write boundary, QRY read path, permission,
-result, activity, migration, and verification plan. Owned Nuxt API persistence
-uses real-PostgreSQL evidence; native local storage uses its actual platform
-store. External API internals remain a named provider boundary.
+Before Gate 3 approval, `docs:data:check` must pass for each owned database,
+including proposed schemas. Trace a representative high-risk workflow
+through its applicable DATA fields, TX write boundary, QRY read path,
+permission, result, activity, migration and verification plan. External API
+internals remain a named provider boundary.
+
+For a proposed schema, check the design and references now. Mark source and
+runtime evidence pending until implementation. Reconcile existing stores at
+this gate. As soon as a new schema exists, rerun `docs:data:check` against
+the source and migrations. Before accepting each affected implementation,
+verify migrations and recovery under Section 13.4 using real PostgreSQL for
+Nuxt API persistence and the actual platform store for native databases.
 
 #### Gate 4: engineering and quality
 
 Generate and review chapters `40–45`.
 
-Pin the selected stack, approved-dependency registry, paths, commands, seed
-profiles, test environments, actual local development environment, observability contract,
-and CI gate. Run `deps:check` and `standards:check`; no deprecated, unregistered,
-duplicate-concern, or cross-profile dependency may remain. Regenerate
+Pin the stack, paths, commands, seed profiles, development and test
+environments, observability contract and CI gate. Review proposed packages
+against the approved registry. Run `deps:check` and `standards:check` on
+existing projects here. For a new project mark them pending until the first
+scaffold, then require both to pass before accepting it. Generate
 `source-file-guide.md` from observed source once code exists.
 
 #### Gate 5: delivery and operations
@@ -483,8 +497,9 @@ Rules:
   Section 13.7.2. Initial generation and a complete book audit cover every
   applicable check. The final `verify` aggregates current evidence without
   rerunning commands. Register the actual children of any `docs:check` wrapper.
-- `docs:data:check` reconciles each owned store against its declared schema
-  artifact under Section 4.9. For a native database use the actual platform
+- `docs:data:check` reconciles each implemented store against its declared
+  schema artifact under Section 4.9. A proposal cannot excuse a missing
+  current schema or migration. For a native database use the actual platform
   schema and migrations. Check the chapter 37 references to chapter 32.
   For each store, every maintained application table and physical column
   must map to exactly one documented DATA contract, and every documented
@@ -529,7 +544,8 @@ Examples:
   is request-driven.
 - Realtime protocol: `N/A` until a live transport is approved; activate it when
   a workflow requires live server/client messages.
-- BullMQ: active when asynchronous or scheduled work exists.
+- Activate BullMQ for project-owned queue or scheduled work. A provider's
+  asynchronous operation belongs in its integration contract.
 - Production and runbooks: generated early, incomplete until a real target
   exists.
 

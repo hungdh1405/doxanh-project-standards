@@ -24,7 +24,8 @@ quality and documentation obligations use the selected platform's tools.
 | Web forms | VeeValidate + Zod | Typed client schemas; server validation remains mandatory. |
 | Server request validation | Zod | The only approved schema-validation library for params, query, selected headers, and bodies. |
 | Server dependency injection | Awilix | Server/worker/realtime composition roots only; strict mode, typed cradle, explicit registrations, and execution scopes. |
-| Database | PostgreSQL | Durable relational source of truth. |
+| Owned server database | PostgreSQL | Durable relational source of truth. Section 9.7 covers device storage. |
+| Managed files | Prefer Cloudflare R2 for new project-owned object storage | Section 10.9 owns provider selection and transfers. Preserve approved stores and external services. |
 | ORM | Drizzle ORM + Drizzle Kit | Schema, migrations, typed queries, and reviewed SQL. |
 | Cache | Redis | Cache only; use explicit TTL and invalidation. |
 | Queue and scheduler | BullMQ | Dedicated workers and current Job Scheduler APIs. |
@@ -34,7 +35,7 @@ quality and documentation obligations use the selected platform's tools.
 | Flutter realtime client | Dart `web_socket` | Conditional cross-platform client; keep transport below repositories/use cases. |
 | Realtime fanout | Dedicated Redis realtime role | Conditional ephemeral cross-gateway fanout; PostgreSQL remains durable truth. |
 | Web motion | shadcn-vue transitions, AutoAnimate, GSAP | Choose the smallest capable layer. |
-| Web dates | Day.js | Centralize plugins, locale, UTC, and timezone behavior. |
+| Web and API dates and times | Prefer Luxon `DateTime` for new projects | Section 7.9 covers the shared utility, workers and reports. Retain approved libraries until a migration is authorized. |
 | Web general utilities | Lodash | Import only the functions that add real value. |
 | Web HTTP | Nuxt `$fetch` / `useFetch`; Axios where justified | Do not duplicate the same fetching concern. |
 | Web localization | `@nuxtjs/i18n` | No hardcoded user-facing copy in reusable product UI. |
@@ -52,9 +53,8 @@ quality and documentation obligations use the selected platform's tools.
 
 - Start with current stable, security-maintained releases.
 - Pin the runtime and package-manager expectations in the repository.
-- Commit exactly one JavaScript workspace lockfile: `pnpm-lock.yaml` or
-  `bun.lock`. Each Flutter application also commits its own `pubspec.lock`;
-  these are separate ecosystem locks, not competing JavaScript lockfiles.
+- For a JavaScript workspace commit one lockfile, `pnpm-lock.yaml` or
+  `bun.lock`. Each Flutter application commits its own `pubspec.lock`.
 - Do not use nightly, edge, release-candidate, beta, or alpha dependencies in a
   production baseline without an ADR and an exit plan.
 - Run dependency review, type checking, tests, and production build before every
@@ -123,8 +123,8 @@ toolchain.
   scripts.
 - Do not generate `package-lock.json` or `yarn.lock`.
 - Use an active Node.js LTS release as the default production runtime.
-- Bun may be the production runtime only after the full build, SSR, database,
-  Redis, BullMQ, shutdown, and load-test suite passes on Bun.
+- Bun as a production runtime requires passing build, shutdown and load tests
+  plus the project's applicable SSR, database, Redis and BullMQ tests on Bun.
 
 | Task | pnpm project | Bun project |
 | --- | --- | --- |
@@ -452,9 +452,12 @@ For the Nuxt web profile:
   8.4; another CSS framework or utility system is not a permitted shortcut.
 - Zod remains the only server request-schema validation library. Pinia remains
   the only approved shared Vue state library. Beyond the explicitly approved
-  Nuxt `$fetch`/Axios boundary and motion decision ladder, do not install
-  overlapping validation, state, date, HTTP, animation, or utility packages
-  without a named unmet requirement and ADR.
+  Nuxt `$fetch`/Axios boundary, calendar adapter below and motion decision
+  ladder, overlapping validation, state, date, HTTP, animation or utility
+  packages require a named unmet requirement and ADR.
+- Allow `@internationalized/date` for shadcn-vue/Reka calendar components
+  that require its date types. Confine it to the picker integration in
+  Section 8.12. Keep application date calculations in Section 7.9's utility.
 - A deprecated package is never part of a new-project baseline. If a product
   needs an unlisted capability, evaluate currently maintained options through
   this section's gate instead of silently adding or substituting a package.

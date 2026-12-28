@@ -11,8 +11,8 @@ product meaning and design roles while documenting each platform's realization.
 
 Start from the project's approved design and comparable shipped screens. Record
 their theme, navigation, density, component and layout decisions, and preserve
-shared consistency. GDL-050's green theme and sidebar are defaults only when an
-approved design is absent; they do not override an existing project design.
+shared consistency. Where decisions are missing, use the theme and navigation
+defaults for the surface in Sections 8.1, 8.7 and 9.5–9.6.
 Link the existing approval instead of requiring a new ADR merely because its
 colors or navigation differ from those defaults.
 
@@ -27,14 +27,12 @@ colors or navigation differ from those defaults.
   blocking-loading overlay
 - page-template families and copyable template checklists
 - product-pattern-to-shadcn-vue mapping for web and native widget mapping for Flutter
-- deterministic choice-control rules, including the short-list `Select`
-  boundary, searchable `Combobox` boundary, option-label/identifier search,
-  remote loading, empty results, disabled options, clear behavior, and
-  keyboard/touch evidence required by `UI-CONTROL-001`
+- input and choice behavior under `UI-CONTROL-001` using the legend below
+  and the applicable platform rules in Sections 8.12 and 9.6
 - mock-screen type/component legend and shared-pattern ownership
-- semantic table/list/data-grid decision rules, required column contract,
-  filtering/sorting/mandatory result pagination, row/action/selection,
-  responsive transformation, accessibility, and state behavior
+- table/list setup, column meanings, filtering, sorting, result pagination,
+  counts, navigation visibility and focus, row actions and selection,
+  responsive behavior, accessibility and states
 - phone-first, tablet, desktop, light, dark, zoom, keyboard, and touch behavior
 - stable executable `UI-*` ownership for visual system, density, audience,
   actions, copy, controls, collections, responsive behavior, states, and
@@ -55,10 +53,10 @@ colors or navigation differ from those defaults.
   staff/operator, administration, pairing, or device/display entry flows
 - the mandatory create/update/delete confirmation pattern, exact action/target
   copy, bulk-selection scope, cancel/focus behavior, and loading handoff
-- the shared action-footer composition from Section 8.11.2, including its
-  content boundary, semantic action order, responsive arrangement, touch
-  targets, pending behavior, and permitted exceptions
-- copy and localization rules
+- the shared web footer from Section 8.11.2, including action order in
+  narrow containers, touch targets, pending behavior and permitted exceptions
+- how the product applies Section 4.7 across languages, including brief
+  guidance on unfamiliar screens and forms
 - accessibility and motion rules
 - per-screen and multi-screen-flow definition formats and evidence gate
 - the source-derived composition registry and candidate-bound evidence gate
@@ -120,10 +118,33 @@ not a substitute for product/API/data documents.
   permission, keyboard/touch, and evidence combinations
 - stable filename, screen-ID, route, owner, lifecycle, and last-reviewed rules
 
-Use this type/component legend:
+Use this type/component legend. Include only applicable rows and platforms.
+Choose by the person's intent, even when two controls look alike.
 
 | Type ID | Product meaning | Default web component/pattern | Default native widget/pattern | Interaction semantics | Allowed variants/notes |
 | --- | --- | --- | --- | --- | --- |
+| Text | Short or multiline entry | `Input` or `Textarea` | `TextFormField` | Enter and edit text | Match keyboard and autofill to purpose |
+| Code | Phone number or identifier | Text or telephone input | Text field | Preserve significant characters | Keep leading zeros such as `0012` |
+| Quantity | Numeric amount | Numeric input | Numeric text field | Validate range and precision | Show units and allow supported signs and decimals |
+| Single | One short-list value | `RadioGroup` or `Select` | Radio group or `DropdownMenu` | Choose one | Apply search rules first |
+| Multiple | Independent choices | `Checkbox` group | `Checkbox` group | Respect selection limits | Label the group and each choice |
+| Lookup | Long, remote or name/code search | `Combobox` | Searchable picker | Search and select by stable ID | Preserve single or multiple selection semantics |
+| Setting | On/off state | `Switch` | `Switch` | Keep the label stable and expose the state | Define when the change takes effect |
+| Date/time | Date, time, local date-time or range | Calendar and time controls | Native pickers | Edit the intended calendar or clock fields | Apply `TIME-PRESENTATION-001` |
+| Destination | Another screen | Route link | Typed route | Navigate with Back support | Indicate the current destination |
+| Panel | Peer content within a screen | `Tabs` | `TabBar` with `TabBarView` | Select one panel | Use filters to narrow results |
+| Action | Command or contextual actions | `Button` or `DropdownMenu` | Button or `MenuAnchor` | Invoke the named action | Keep the primary action visible |
+
+Keep a form edit local until Save. Cancelling Save preserves safe edits.
+A standalone switch that persists a change requires Section 6.7 confirmation
+before writing. On cancel keep the committed state. Check focused, selected,
+read-only, disabled, pending and error states where applicable.
+
+Use one icon family with consistent sizes and meanings. Show text for
+primary and unfamiliar actions and for the final confirmation. Familiar
+utilities and compact row actions such as Edit and Delete may use icons alone.
+Give each a localized tooltip and an accessible name with safe row context.
+Keep the full hit area and hide redundant icons from assistive technology.
 
 Every important routed page, full-screen native surface, consequential modal or
 drawer, and substantially different permission/state variant needs a registry
@@ -173,8 +194,8 @@ contract structure for web or its GDL-053 native adaptation and contain:
    entry/preconditions, success/exit destinations, upstream state, downstream
    effect, requirements, and owning module
 2. selected master layout, page template, content-width strategy, referenced
-   shared patterns, primary scroll owner, and default shadcn-vue/native
-   component mapping
+   shared patterns, primary scroll owner and the applicable Section 6.3
+   component map with platform controls and state owners
 3. a phone-first structural wireframe with real product copy and visible shell
    context; add tablet/desktop wireframes whenever grouping, navigation,
    ordering, action placement, or information density changes materially
@@ -183,6 +204,12 @@ contract structure for web or its GDL-053 native adaptation and contain:
 | Item ID | Exact label/copy | Type/component | Purpose and source/schema | Values/default/format | Visibility and permission | States/validation | Interaction/destination | Feedback/recovery | Keyboard/touch/a11y | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
+Include any guidance beside the relevant control or task. Record the
+accessible name for icon-only actions and the context that distinguishes
+repeated actions. For menus and tabs, record item order, current or selected
+ID, visibility, activation and recovery after access changes. Use the feedback
+cells for announcements and where focus returns after a result or correction.
+
 5. data dependencies:
 
 | Dependency | API/query/event ID | Trigger and parameters | Auth/scope | Loading mode/owner | Empty/not-found | Handled non-zero | Unexpected/offline | Stale/realtime/cache | Consumer |
@@ -190,7 +217,8 @@ contract structure for web or its GDL-053 native adaptation and contain:
 
 Every loading cell states `global blocking`, `local content`,
 `background/noLoading`, or `none`, names the owning controller/component, and
-justifies any `noLoading` escape.
+justifies any `noLoading` escape. Apply Section 6.6's full-screen default
+to user-initiated API requests.
 For a consumed external API with different result semantics, reference its
 approved typed contract or explicit adapter; do not invent code-0/non-zero
 provider behavior to fill a matrix heading.

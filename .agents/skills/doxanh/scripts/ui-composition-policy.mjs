@@ -26,10 +26,12 @@ function fields(object, names, label) {
   need(object && names.every(name => text(object[name])), `${label}: missing ${names.join('/')}`)
 }
 
+const contentFixtures = ['representative', 'maximum-values', 'long-labels-errors']
+const maxPhoneWidth = 430
 const viewportKinds = {
-  phone: (width) => width >= 320 && width <= 430,
-  'phone-landscape': (width, height) => width > height && height >= 320 && height <= 430,
-  tablet: (width) => width > 430 && width < 1280,
+  phone: (width) => width >= 320 && width <= maxPhoneWidth,
+  'phone-landscape': (width, height) => width > height && height >= 320 && height <= maxPhoneWidth,
+  tablet: (width) => width > maxPhoneWidth && width < 1280,
   desktop: (width) => width >= 1280 && width < 1920,
   'wide-desktop': (width) => width >= 1920,
 }
@@ -39,6 +41,18 @@ const viewportKinds = {
 const webSamples = [
   ['phone', 320], ['phone', 375], ['tablet', 768], ['tablet', 1024], ['desktop', 1440],
 ]
+
+const webPresentation = /\.(vue|jsx|tsx|css|scss|html)$/u
+const nuxtCatalog = /(?:^|\/)i18n\/locales\/.+\.(?:json5?|ya?ml|[cm]?[jt]s)$/u
+// Recognize Flutter UI conventions without treating every Dart library as a view.
+function flutterPresentation(path) {
+  if (path.endsWith('.arb')) return /(?:^|\/)(lib|l10n)\//u.test(path)
+  const source = path.match(/(?:^|\/)lib\/(.+)\.dart$/u)?.[1]
+  if (!source) return false
+  return /^(?:app\/shell\/|(?:app\/)?app$)/u.test(source)
+    || /(?:^|\/)(views|widgets|pages|screens)\//u.test(source)
+    || /(?:^|\/)presentation\/[^/]+_(view|widget|page|screen)$/u.test(source)
+}
 
 // Filter the execution list only after the entire registered catalog passed.
 // A small diff cannot establish cosmetic intent. The adapter must inspect it.
@@ -71,6 +85,11 @@ export function planUI(input) {
   const ui = input.ui
   need(ui?.schema_version === 1, 'export ui schema_version 1, paths and screens; migrate the project adapter')
   const screens = unique(ui.screens, 'screens')
+  const web = [...screens.values()].some(screen => screen.platform === 'web')
+  function presentationPlatform(path) {
+    if (flutterPresentation(path)) return 'native'
+    if (web && nuxtCatalog.test(path)) return 'web'
+  }
   const paths = new Map()
   for (const row of list(ui.paths, 'paths')) {
     need(pathOK(row.path) && !paths.has(row.path), 'path mappings must be unique project-relative paths')
@@ -92,15 +111,13 @@ export function planUI(input) {
   const roots = new Set([
     ...input.impacts.filter(row => row.kind === 'runtime').map(row => row.path),
     // A documentation label cannot erase known screen consumers of localized content.
-    ...input.changed_paths.filter(path => paths.has(path)),
-    ...input.changed_paths.filter(path => /\.(vue|jsx|tsx|css|scss|html)$/u.test(path)),
+    ...input.changed_paths.filter(path => paths.has(path) || webPresentation.test(path) || presentationPlatform(path)),
     ...list(input.review_paths, 'review_paths'),
   ])
   const selected = new Set()
   function visit(path, root, visited) {
     need(paths.has(path), `missing applicability mapping for ${path}`)
     if (visited.has(path)) return
-    visited.add(path)
     const row = paths.get(path)
     const eligible = row.screens.filter(id => {
       const scope = screens.get(id).scope_sources
@@ -108,28 +125,33 @@ export function planUI(input) {
     })
     need(!row.screens.length || eligible.length,
       `${path}: scoped evidence does not cover ${root}; map the complete affected composition`)
+    visited.set(path, eligible)
     eligible.forEach(id => selected.add(id))
     row.consumers.forEach(consumer => visit(consumer, root, visited))
   }
-  // Coverage is checked independently per initiating source. A previously
-  // visited consumer must not hide an uncovered second root in a mixed task.
-  roots.forEach(root => visit(root, root, new Set()))
   if (input.mode === 'full') {
-    paths.forEach(row => { if (row.screens.length) visit(row.path, row.path, new Set()) })
+    paths.forEach(row => { if (row.screens.length || presentationPlatform(row.path)) roots.add(row.path) })
     screens.forEach((_, id) => selected.add(id))
   }
-  for (const path of roots) {
-    if (/\.(vue|jsx|tsx|css|scss|html)$/u.test(path)) {
-      const reached = new Set()
-      const seen = new Set()
-      function collect(key) {
-        if (seen.has(key)) return
-        seen.add(key)
-        paths.get(key).screens.forEach(id => reached.add(id))
-        paths.get(key).consumers.forEach(collect)
-      }
-      collect(path)
-      need(reached.size, `${path}: presentation source cannot silently opt out of rendered evidence`)
+  // Check each source independently. A covered sibling cannot stand in for
+  // another consumer with no route to evidence on its own platform.
+  for (const root of roots) {
+    const visited = new Map()
+    visit(root, root, visited)
+    if (webPresentation.test(root)) {
+      need([...visited.values()].some(ids => ids.length),
+        `${root}: presentation source cannot silently opt out of rendered evidence`)
+    }
+    function reachesScreen(path, platform, seen) {
+      if (seen.has(path)) return false
+      seen.add(path)
+      return visited.get(path).some(id => screens.get(id).platform === platform)
+        || paths.get(path).consumers.some(consumer => reachesScreen(consumer, platform, seen))
+    }
+    for (const path of visited.keys()) {
+      const platform = presentationPlatform(path)
+      if (platform) need(reachesScreen(path, platform, new Set()),
+        `${path}: presentation source requires ${platform} screen evidence`)
     }
   }
   if (ui.cosmetic !== undefined) {
@@ -174,6 +196,9 @@ export function planUI(input) {
       `${id}: invalid viewport`)
       need(viewportKinds[vp.kind](vp.width, vp.height),
       `${id}: viewport dimensions do not match its kind`)
+      if (screen.platform === 'native' && vp.kind === 'phone') {
+        need(vp.height > vp.width, `${id}: native phone cases require portrait dimensions`)
+      }
       const ranges = scenario.field_widths
       const hidden = list(scenario.hidden_fields, `${id}.hidden_fields`)
       need(hidden.every(key => controls.has(key)) && new Set(hidden).size === hidden.length,
@@ -193,7 +218,7 @@ export function planUI(input) {
     states.forEach(state => need(rows.some(row => row.state === state), `${id}: missing state ${state}`))
     for (const kind of screen.desktop_supported ? ['phone', 'desktop', 'wide-desktop'] : ['phone']) {
       for (const theme of ['light', 'dark']) {
-        for (const fixture of ['representative', 'maximum-values', 'long-labels-errors']) {
+        for (const fixture of contentFixtures) {
           need(rows.some(row => row.viewport.kind === kind && row.theme === theme && row.fixture === fixture),
             `${id}: missing ${kind}/${theme}/${fixture}`)
         }
@@ -201,18 +226,30 @@ export function planUI(input) {
     }
     if (screen.platform === 'web') {
       const missing = webSamples.filter(([kind, width]) =>
-        !rows.some(({ viewport }) => viewport.kind === kind && viewport.width === width))
+        !rows.some(({ viewport }) => viewport.kind === kind && viewport.width === width
+          && (kind !== 'tablet' || viewport.height > maxPhoneWidth)))
       need(!missing.length, `${id}: missing web samples: ${missing.map(pair => pair.join('/')).join(', ')}`)
+    } else {
+      const widths = new Set(rows.filter(row => row.viewport.kind === 'phone' && contentFixtures.includes(row.fixture))
+        .map(row => row.viewport.width))
+      need(widths.size >= 2, `${id}: native content fixtures require two distinct phone widths`)
     }
     const checks = list(screen.checks, `${id}.checks`)
     need(checks.length && checks.every(text) && new Set(checks).size === checks.length, `${id}: checks required`)
     const exceptions = unique(screen.exceptions, `${id}.exceptions`)
+    const targetCases = new Set()
     for (const exception of exceptions.values()) {
       fields(exception, ['criterion', 'target', 'reason', 'approval', 'reviewer', 'contract_ref', 'alternative'], `${id} exception`)
       need(exception.status === 'approved', `${id}: exception approval must be explicit and current`)
       need(cases.has(exception.case_id), `${id}: exception must name an exact case`)
       need(['field-width', 'content-width', 'touch-target'].includes(exception.criterion), `${id}: exception cannot waive review or evidence`)
       need(exception.criterion === 'field-width' ? controls.has(exception.target) : exception.target === 'screen', `${id}: unknown exception target`)
+      if (exception.criterion === 'touch-target') {
+        need(Number.isFinite(exception.min_touch_target) && exception.min_touch_target > 0,
+          `${id}: touch-target exception requires a positive numeric min_touch_target`)
+        need(!targetCases.has(exception.case_id), `${id}: ambiguous touch-target exceptions for ${exception.case_id}`)
+        targetCases.add(exception.case_id)
+      }
     }
     const contract = { ...screen, rules: [...UI_RULES], contract_digest: digest(screen) }
     if (ui.cosmetic) {
@@ -263,10 +300,8 @@ function screenshotContainer(bytes) {
     && ['VP8 ', 'VP8L', 'VP8X'].includes(tag(12)) && bytes.readUInt32LE(16) <= bytes.length - 20
 }
 
-/** Completion is separate from planning: missing evidence allows planning, never completion.
- * Measurements/review assertions must come from trusted runners/reviewers, not invented JSON. */
-export async function verifyUI(input, artifactRoot) {
-  const plan = planUI(input)
+/** Internal case validation for verifyUI. The plan comes from the verification policy. */
+export async function verifyUICases(input, artifactRoot, { ui: plan, selected }) {
   if (!plan.screens.length) {
     return { status: 'not_applicable', screens: [], failures: [], format_examples: [],
       reason: 'No screen selected by the supplied scope and UI mappings.',
@@ -277,7 +312,19 @@ export async function verifyUI(input, artifactRoot) {
   if (input.release && !['predeploy', 'postdeploy'].includes(input.dispatch_phase)) {
     failures.push('release UI completion requires an explicit predeploy or postdeploy phase')
   }
+  // Reuse the planner's binding, latest-result and prerequisite checks.
+  // Only commands backing the selected screens belong to this verdict.
+  const required = new Set(plan.checks)
+  for (const check of selected) {
+    if (input.dispatch_phase === 'predeploy' && check.phase === 'postdeploy') required.delete(check.id)
+    if (required.has(check.id) && check.action !== 'reuse') {
+      failures.push(`Rendered check ${check.id} needs current passing evidence`)
+    }
+  }
   for (const screen of plan.screens) {
+    if (!screen.checks.some(id => required.has(id))) {
+      failures.push(`${screen.id}: no rendered check before deployment`)
+    }
     const examplesChecked = { screen: screen.id, compared: 0, manual_only: 0 }
     coverage.push(examplesChecked)
     for (const scenario of screen.cases) {
@@ -311,11 +358,11 @@ export async function verifyUI(input, artifactRoot) {
             need(example.visible_while_editing === true, 'format example disappears while editing')
           }
         }
-        const except = (criterion, target) => screen.exceptions.some(item => item.case_id === scenario.id
-          && item.criterion === criterion && item.target === target && row.applied_exceptions?.includes(item.id))
         const applied = list(row.applied_exceptions ?? [], 'applied_exceptions')
         need(new Set(applied).size === applied.length, 'duplicate applied exception')
         for (const id of applied) need(screen.exceptions.some(item => item.id === id && item.case_id === scenario.id), 'unapproved exception')
+        const except = (criterion, target) => screen.exceptions.find(item => item.case_id === scenario.id
+          && item.criterion === criterion && item.target === target && applied.includes(item.id))
         need(Number.isFinite(measurements.content_width) && measurements.content_width > 0
           && (measurements.content_width <= scenario.max_content_width || except('content-width', 'screen')), 'content exceeds width budget')
         need(measurements.page_overflow_px === 0, 'page overflow')
@@ -331,9 +378,8 @@ export async function verifyUI(input, artifactRoot) {
         const unmet = measuredCriteria.filter(key => measurements[key] !== true)
         need(!unmet.length, `missing or failed measurements: ${unmet.join(', ')}`)
         const size = measurements.min_touch_target
-        const minimum = screen.platform === 'native' ? 48 : 44
-        need(Number.isFinite(size) && size > 0 && (size >= minimum || except('touch-target', 'screen')),
-          `touch-target must be measurable and at least ${minimum} without an approved alternative`)
+        const minimum = except('touch-target', 'screen')?.min_touch_target ?? (screen.platform === 'native' ? 48 : 44)
+        need(Number.isFinite(size) && size >= minimum, `touch-target must be measurable and at least ${minimum}`)
         const review = row.visual_review
         fields(review, ['reviewer', 'reviewer_kind', 'reviewed_at', 'notes'], 'visual review')
         need(['human', 'agent'].includes(review.reviewer_kind) && Number.isFinite(Date.parse(review.reviewed_at)), 'named visual reviewer required')

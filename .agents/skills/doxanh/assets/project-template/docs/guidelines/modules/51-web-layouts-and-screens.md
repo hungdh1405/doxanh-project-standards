@@ -4,20 +4,30 @@
 This section and its responsive, scrolling, theme, zoom, keyboard, and touch
 evidence are owned by `UI-RESP-001`.
 
-The approved project design selects navigation, chrome and primary scroll
-ownership. Reuse it without a new ADR. When those decisions are missing, use
-the bounded administrative shell described below with a top bar, shadcn-vue
-`Sidebar`/`SidebarTrigger` and main `ScrollArea`. Sections 8.7.1–8.7.3 describe
-that default realization; an approved alternative keeps the same shared
-ownership, responsive usability, focus and restoration obligations through its
-documented components and scroll owner. It does not need unused sidebar or
-`ScrollArea` scaffolding. Component/layout names below describe roles; preserve
-an existing approved equivalent instead of renaming it to match an example.
-For a web shell that uses sidebar navigation, however, the required component
-family is the default shadcn-vue `Sidebar`; a hand-built lookalike is not an
-equivalent. Preserve approved theme and scroll decisions. A different component
-system needs the explicit scoped exception in Section 1; a shell without a
-sidebar does not need one added merely to satisfy this rule.
+Reuse the approved navigation, chrome and scroll ownership without a new
+ADR. Where a design is missing, choose the simplest shell for the task.
+
+- Administrative web uses the bounded shell below with a top bar, sidebar,
+  off-canvas mobile drawer and main `ScrollArea`.
+- For other app surfaces on phones, use a labelled bottom bar for 3–5
+  frequently used top-level destinations. Use a drawer for larger
+  hierarchies or when labels cannot fit. Reserve space for the bar so it
+  never covers content, actions or focus.
+- Keep simple public navigation as direct links with disclosure as needed.
+
+Use the default shadcn-vue `Sidebar` family whenever a sidebar is present.
+A different component system requires the Section 1 exception. Sections
+8.7.1–8.7.3 show the administrative shell. Apply the same focus, reflow and
+restoration behavior through the selected shell's components and scroll owner.
+Preserve approved equivalents without adding unused scaffolding or renaming them.
+
+Where navigation is present, use a labelled `nav` with links for destinations.
+Expose the current page with `aria-current`. A separate button reveals
+children and exposes its expanded state. Reserve command menus for actions.
+Keep stable item IDs and order across layouts. Apply `UI-AUDIENCE-001` to
+destinations, children, tabs and badges. Remove empty groups and recheck
+access on direct entry, refresh, Back and scope changes. If access is lost,
+remove stale content and offer a permitted exit within the current scope.
 
 Use these terms consistently:
 
@@ -116,7 +126,7 @@ Component ownership is:
 | Navigation trigger | `SidebarTrigger` | Keep it in the top bar, keyboard reachable, labelled, and visible whenever the sidebar is not persistently available. |
 | Top-bar controls | Semantic `header` composed with shadcn-vue `Breadcrumb`, `Button`, `DropdownMenu`, `Avatar`, `Separator`, or other default components as required | Show only real global/scope actions. Do not turn the top bar into a second page-action toolbar. |
 | Main page scroll | `ScrollArea` | Own all ordinary route-content vertical scrolling inside the bounded workspace. |
-| Result navigation | `Pagination` composition | Render for every page result list and follow Section 8.8.2. |
+| Result navigation | `Pagination` composition | Show when another page is reachable under Section 8.8.2. |
 | Blocking activity | `AppLoadingOverlay` with the default `Spinner`, or `Progress` for known completion | Render once outside the routed page slot; watch the Pinia lease registry from Section 7.10 and cover the application viewport while its count is greater than zero. |
 | Overlays/feedback | Default `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `Sonner`, and related components | Remain outside the page slot when global; use the component's focus and stacking behavior. |
 
@@ -133,15 +143,10 @@ do not replace them or copy demo branding when changing navigation structure.
 - For a parent with related child destinations, use `SidebarMenuSub` and its
   item/button primitives. Use the default `Collapsible` when expansion is
   helpful. Avoid several nested levels or one-child groups without a task reason.
-- Expansion is a button action; navigation is a route link. If a parent has
-  both a landing page and children, make these two actions unambiguous with
-  separate controls. Do not make one click both navigate and toggle.
 - Derive the active child from the real route and automatically reveal its
   parent on direct entry and back/forward navigation. A person may then close
   the group deliberately. Do not erase query filters or the selected workspace.
-- Filter children by the authorized navigation contract and remove empty
-  groups. Grouping must not create or broaden permissions; server authorization
-  remains mandatory for every destination.
+- Server authorization remains mandatory for every destination.
 - In collapsed-icon and phone modes, every authorized child stays reachable
   by keyboard and touch, not hover alone. Use the component's supported
   expansion/menu behavior. Close the phone sidebar after choosing a destination,
@@ -172,6 +177,9 @@ its actual page, split view, drawer or dialog with navigation open and closed
 where applicable. Prefer intrinsic grid, flex and wrapping. Use a container
 query when the arrangement must change independently of window width.
 Avoid device detection and duplicated mobile/desktop implementations.
+Resize with a menu open, a non-first tab selected or an edit in progress.
+Preserve safe drafts, filters, selection and scroll position within the same
+scope. If a focused control disappears, move focus to its visible equivalent.
 
 Choose the transition where the longest supported labels, values, errors
 and actions still fit. If an action would be clipped, regroup the row or
@@ -203,12 +211,16 @@ Use these rules:
   screen is ready and moves focus to the new main heading or primary landmark.
   Browser back/forward restores the saved position keyed by full route and
   query when that helps the workflow.
-- A pagination, filter, search, sort, or page-size change scrolls the result
-  region to its beginning after the result is applied. A background refresh,
-  realtime patch, or non-structural row update preserves the user's position.
-- For in-screen query changes, keep focus on the initiating control unless the
-  documented workflow requires a focus move. Announce loading, result count,
-  page changes, and failures through the appropriate accessible status region.
+- After deliberate page navigation, show the beginning of the new results.
+  If the trigger disappears, becomes disabled or scrolls out of view, focus
+  the results heading or summary once the blocking overlay releases.
+- On search, filter, sort or page-size changes, reset the results to the
+  beginning. Keep the initiating control visible and restore focus after
+  any blocking overlay clears. Preserve the caret during live filtering.
+  Background refreshes, realtime patches and row updates preserve position
+  and focus while the item remains.
+- Announce loading, counts, page changes and failures once. Avoid repeating
+  a focused heading in a live region. Stale responses cannot move focus.
 - Respect reduced motion for programmatic scrolling. Do not force smooth
   scrolling when reduced motion is requested.
 - Expose a typed layout composable/action for reset and restoration behavior;
@@ -229,7 +241,12 @@ use the approved owner's equivalent behavior for another selected shell.
 
 ### 8.8 Page templates
 
-Use a small reusable template set.
+Keep the route page thin using the Section 6.3 component map. Compose only
+the needed regions inside the layout slot. A typical page has a title and
+primary action, optional guidance and filters or tabs, the main task, feedback
+and any footer actions. Reuse approved components. Keep a section local until
+it has a shared responsibility. Give each draft and command one owner across
+layouts.
 
 | Template | Phone | Tablet | Desktop |
 | --- | --- | --- | --- |
@@ -248,12 +265,11 @@ Rules:
 - Render every page template through its selected master layout and primary
   scroll contract; do not introduce a competing scroller or accidentally
   unbound a shell that the approved design keeps bounded.
-- Budget the first phone viewport for the current person's primary task. After
-  required shell and scope context, put the control, queue, content, or value
-  needed to begin that task before repeated normal-state labels, secondary
-  navigation, explanatory copy, or low-priority summaries. A material warning
-  or recovery action may precede the task only when it changes whether or how
-  the person can safely continue.
+- Budget the first phone viewport for the primary task. Keep the control,
+  content or result visible with its required context. Place a short guide
+  beside an unfamiliar decision under Section 4.7. Secondary navigation and
+  low-priority summaries come later. A material warning or recovery action
+  may lead when it changes whether or how the person can safely continue.
 - Choose a content-width strategy: narrow, medium, wide structured, split detail,
   or workboard.
 - Make the next step clear. Emphasize the primary action once where one
@@ -264,17 +280,31 @@ Rules:
 - Group by the decisions people make together. Use alignment and spacing
   before adding a panel. Remove repeated headings, labels and card borders
   that add no meaning. Keep space that separates tasks or improves reading.
-- Tabs switch peer sections; accordions reveal optional detail; cards group
-  content; split layouts pair primary work with secondary context.
-- Tab, filter, toggle, and chip rows must not clip, hide actions, or create
-  accidental page-level horizontal scrolling. Choose deliberate wrapping,
-  component-level scrolling, Select, or a visible More menu according to the
-  interaction semantics.
+- Use accordions for optional details, cards for real content groups and
+  split layouts for related work and context. Wrap filters, toggles and chips
+  or provide an accessible overflow control before actions clip.
 - Tables need a defined phone alternative or a deliberately controlled data
   scroller.
-- Every page result list is paginated with the default shadcn-vue `Pagination`;
-  pagination, sorting, filtering, active-filter summary, reset, empty, loading,
-  error, and bulk-action behavior must be explicit.
+- For result lists, apply Section 8.8.2. Define sorting, filtering, active
+  filters, reset, empty, loading, error and bulk actions.
+
+#### Tabs and peer content
+
+- Use shadcn-vue `Tabs` for peer panels within one screen. Use route links
+  for destinations and filters to narrow a result set.
+- Name the tab list. Pair each trigger with its panel by stable ID. Keep
+  one authorized tab selected when available and inactive panels out of
+  keyboard navigation and the accessibility tree.
+- Tab moves focus into the list at the selected tab. Arrows move focus
+  within the list. For slow panels, use manual activation with Enter or
+  Space so moving focus alone makes no request. Ignore stale responses
+  after switching.
+- Keep selected and focused tabs visible using local scrolling when needed.
+  Preserve selection by ID through reordering and resizing. If the selected
+  tab disappears, reveal the authorized default in the same scope or show
+  the empty or denied state. Recover focus if its target disappeared.
+- Preserve safe edits when switching. For a validation error in another
+  panel, reveal that panel before focusing its first invalid field.
 
 #### 8.8.1 Copyable page-template checklists
 
@@ -299,8 +329,8 @@ List/index:
   behavior are defined.
 - [ ] Sort fields, default order, pagination or cursor behavior, and URL-state
   behavior are defined.
-- [ ] The default shadcn-vue `Pagination` remains present for zero, one, and
-  multiple result pages with correct disabled/current state and result summary.
+- [ ] Verify the result summary or empty message with no page controls for
+  zero or one page. Check the first, middle and last page of longer lists.
 - [ ] Row/card identity, status, secondary data, row actions, and bulk actions
   are defined.
 - [ ] Desktop table and phone alternative or controlled scroller are defined.
@@ -326,9 +356,10 @@ Data table/list:
   supported sort/filter/search fields, option sources, apply/reset behavior,
   URL persistence, result count, page/cursor size, and maximum safe result
   behavior are defined.
-- [ ] Row click, explicit details link, inline actions, overflow menu,
-  selection, select-all scope, bulk action, disabled action, and mandatory
-  create/update/delete confirmation behavior cannot conflict.
+- [ ] Keep the details link, checkbox, inline actions and overflow trigger
+  separate. Selecting a row or activating Edit or Delete by keyboard or touch
+  never opens the details link. Define select-all scope, bulk actions,
+  disabled states and the Section 6.7 confirmations.
 - [ ] Hidden columns do not carry unauthorized data to the client. Field-level
   permission and export visibility match API filtering and the permissions
   matrix.
@@ -365,7 +396,8 @@ Detail:
 
 Create/edit:
 
-- [ ] Create versus edit copy and submit behavior are explicit.
+- [ ] Create and edit labels, guidance for unfamiliar decisions and the
+  confirmation step are explicit.
 - [ ] Field groups, labels, descriptions, types, allowed values, defaults, and
   server validation are defined.
 - [ ] Required, optional, disabled, read-only, and permission-gated fields are
@@ -414,37 +446,42 @@ The contract is:
 - The API owns filtering, deterministic sorting, and pagination for any
   server-backed or growing collection. Do not paginate only the subset already
   fetched by the client.
-- Keep page/cursor, page size, search, filters, and sort in the route query so a
-  refresh, link, and back/forward navigation reproduce the result view.
+- Keep approved, URL-safe page or cursor, page size, search, filter and sort
+  values in the route query. Exclude private searches and sensitive cursors
+  from route URLs and copied links. Verify refresh and back/forward restore
+  the safe state without exposing private values.
 - Reset to the first page when search, filter, sort, scope, or page size changes
   unless a documented cursor contract proves a different safe behavior.
 - Define allowed page sizes and a server-enforced maximum. Never offer “All”
   for an unbounded collection.
-- Render result count and current position. Keep the pagination region present
-  for zero or one page using correct empty/current/disabled states so the layout
-  does not jump and the contract remains predictable.
-- Phone uses the compact supported composition with clearly labelled previous,
-  current-position, and next controls. It must not overflow horizontally or
-  require tiny touch targets.
-- Disable unavailable previous/next controls, expose the current page
-  semantically, provide accessible names, and announce page/result changes.
-- A page change retains the shell and page template, shows loading within the
-  result region, prevents stale responses from replacing newer ones, and then
-  scrolls the result region to its beginning according to Section 8.7.3.
+- Keep the result count or empty message visible. Show the exact total and
+  position when supplied. For cursor results without totals, label the current
+  batch count and use the documented continuation fields (such as `has_more`
+  and `next_cursor`). Never invent page numbers.
+- Hide pagination when neither a previous nor a next page is reachable.
+  Keep it on the last page when people can go back and on a partial batch
+  with a valid continuation. For no matches, offer to clear the active
+  filters or search. For an out-of-range page, provide a way back to results.
+- On phones, keep navigation compact when shown. Label Previous and Next,
+  include a position or batch summary and preserve usable touch targets.
+- Disable unavailable previous/next controls, identify the current page
+  semantically when known, provide accessible names and announce result changes.
+- A user-initiated page request uses the full-screen overlay under Section 6.6.
+  Keep the result region stable and apply only the latest authorized response.
+  Follow Section 8.7.3 for scroll and keyboard focus.
 - Empty, filtered-empty, out-of-range, permission-changed, stale, offline,
   handled non-zero, unexpected failure, and pagination-request failure states
-  keep the result and pagination regions structurally stable and provide the
-  documented recovery.
+  keep the result region stable and provide the documented recovery.
 - Selection and bulk actions must define whether selection covers the current
   page or all matching results. Never imply all-results selection when only the
   visible page is selected.
-- The API envelope keeps pagination metadata inside `data` according to the
-  canonical API contract; the UI must not infer totals or next-page
-  availability from rendered row count.
+- Read pagination metadata from `data` for first-party JSON or the approved
+  external adapter. Never infer totals or next-page availability from row count.
 
 ### 8.8.3 Audience separation and management information architecture
 
-This section is the canonical contract for `UI-AUDIENCE-001`.
+Apply the shared `UI-AUDIENCE-001` contract in
+[Section 11.2.1](70-authentication-authorization-security.md#1121-audience-projection-and-identity-redaction).
 
 Every routed surface has one primary audience and one primary job. Reusing a
 domain use case does not justify reusing the same page composition for people
@@ -482,43 +519,6 @@ with different goals or permissions.
   Preserve that navigation context across child routes and responsive modes;
   do not make a person return to a generic dashboard after each task or guess
   the first accessible entity when no scope was selected.
-
-Shared presentation components must remain permission-neutral. Reusing a list,
-filter, dashboard, activity viewer, selector, or detail composition never
-authorizes one audience to receive another audience's data or metadata. The
-server must project the response from the authenticated actor, authoritative
-scope, capabilities, relationships, and record state before the component
-renders it. Client-side hiding, filtering, or relabelling is not an
-authorization boundary.
-
-Apply that projection to the complete observable surface, including:
-
-- records and fields
-- actions, destinations, and enabled/disabled states
-- filter options, facets, suggestions, autocomplete values, and saved views
-- counts, totals, status summaries, badges, chart series, and empty/existence
-  messages
-- detail links, exports, downloads, print payloads, and notification targets
-
-Filter, facet, and suggestion catalogs must come from the same authorized scope
-as the result query and must be intersected with a registered safe vocabulary.
-Never send a global enum, identity directory, distinct-value query, or count and
-then rely on a shared component to remove inaccessible values. A value with no
-visible row can still disclose another scope's existence, actor class, state,
-or activity.
-
-Cross-boundary accountability may expose a bounded actor category only when the
-recorded action affected a resource the current actor may inspect. Unless a
-separate permission explicitly allows more, redact the external actor's ID,
-name, memberships, roles, contact details, session/correlation data,
-impersonation context, and unrelated activity. The project book must define the
-exact safe category label, redacted fields, and detail/export behavior; it must
-not infer them from a reusable component.
-
-Permission changes and scope switches must invalidate or refetch the complete
-projection. Tests must exercise the same shared component with different
-actors and scopes, direct requests that substitute filters or identifiers, and
-record, option, count, export, and drill-down no-leak assertions.
 
 Every important screen contract must show where its primary and secondary
 actions live and why. A control is prohibited when its handler, permission,
@@ -562,9 +562,8 @@ collection easy to use.
   long translations, null metadata, extreme values, and different action sets.
 - Sort server-backed results with a documented stable tie-breaker. Do not rely
   on database insertion order or incidental client object order.
-- Preserve the current query/category/filter/page in the URL where revisit,
-  refresh, and sharing are useful. A detail-back transition restores the
-  collection state and main `ScrollArea` position.
+- Preserve URL-safe collection state under Section 8.8.2. Returning from detail
+  restores the collection state and main `ScrollArea` position.
 - Keep primary task state, such as a selection or pending draft, visible and
   reachable without creating a second page-level scroller.
 
@@ -675,6 +674,8 @@ project with no owned UI does not generate screen contracts.
 | Downstream effect | Durable or navigation effect |
 | Master layout/page template | Named shared layout/template |
 | Shared patterns | Stable IDs/links |
+| Component map | Section 6.3 owners for sections, repeated items, drafts and actions where applicable |
+| Navigation | Destination and panel IDs, order, current route or selected tab, overflow and access changes |
 | Sidebar hierarchy, when present | Group/child IDs, links, visibility, active/expanded state, collapsed and phone access; Section 8.7.1 |
 | Design reference | Approved master and comparable screen or pattern, plus intentional differences |
 | Content-width strategy | Narrow/medium/wide/split/workboard, smallest parent and what must reflow there |
@@ -712,9 +713,11 @@ without stretching short controls or empty panels.
 | Item ID | Exact label/copy | Type/default component | Purpose and source/schema | Values/default/format | Visibility/permission | States/validation | Interaction/destination | Feedback/recovery | Keyboard/touch/a11y | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-Every rendered action must name a real handler/use case or exact navigation
-destination. A button that merely closes an overlay is labelled as dismissal;
-an action label must not close with no action, request, or visible state change.
+Record the short explanation for an unfamiliar screen or form beside its
+decision. Include the accessible name and any context needed to distinguish
+repeated actions. Specify icon-only tooltips, menu dismissal and focus return,
+tab activation and recovery if the selected panel disappears. Link every
+action to its handler or destination. Label dismissal as such.
 
 ### 3.1 Secondary information decisions
 
@@ -750,8 +753,8 @@ Write `N/A — not a table/list screen` or complete all applicable rows.
 - Default sort and deterministic tie-breaker:
 - Search/filter ownership and URL state:
 - Pagination/cursor/page-size/count behavior:
-- shadcn-vue `Pagination` zero/one/multiple-page behavior:
-- Approved primary scroll owner's result-reset and back/forward restoration behavior:
+- shadcn-vue `Pagination` visibility by reachable direction, count or empty message:
+- Focus after page changes and live filtering, scroll reset and back/forward restoration:
 - Row/open/action/selection/bulk-action behavior:
 - Loading/empty/error/stale/live-update behavior:
 - Performance/virtualization threshold:
@@ -769,14 +772,16 @@ Write `N/A — not a form screen` or complete all applicable rows.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Start with the visible label. Leave the control empty unless a real value
-or approved default exists. Omit optional help. Document any essential
-constraint and the ambiguity a format example resolves under Section 4.7.
+or approved default exists. Document guidance, essential constraints and
+the ambiguity a format example resolves under Section 4.7.
 Use `format_examples: []` in the screen evidence contract when none are needed.
 
 For each field, record the component, input mode and initial value source.
 Specify required status, allowed values, normalization, client and Zod/server
 validation, edit or read-only permissions, and result-to-error mapping.
-Include autofill, focus, keyboard and accessibility behavior.
+Include autofill, focus, keyboard and accessibility behavior. For switches,
+identify draft or confirmed save behavior. For date and time inputs, specify
+the value type, applicable zone, bounds, range endpoints and clearing rules.
 
 Define submit progress, duplicate prevention, idempotency, attempted-value
 preservation, first-invalid focus, error summary, unsaved changes,
@@ -805,7 +810,8 @@ recovery, URL and pending-state preservation, permissions and activity effects.
 
 Cover applicable loading, empty-unfiltered, empty-filtered, not-found,
 validation, handled non-zero, unexpected, permission, expired/session-revoked,
-offline/reconnecting, stale/conflict, success, create/update/delete
+offline/reconnecting, pending sync, uncertain outcome, stale/conflict,
+transfer and server acceptance, success, create/update/delete
 confirmation, destructive-confirmation, and partial-data states.
 
 ## 8. Responsive, navigation, and scroll adaptation
@@ -813,8 +819,10 @@ confirmation, destructive-confirmation, and partial-data states.
 Record the reading order, what moves or condenses, what stays visible and
 how people reach any hidden information. Include top bar, sidebar, navigation
 and actions, scroll ownership, overflow, sticky regions, keyboard and touch.
-For shared surfaces, include both sides of each layout transition. For forms,
-include validation with the keyboard open.
+For shared surfaces, include both sides of each layout transition. Verify
+long translated actions in a narrow parent on a wide screen. For forms,
+include validation with the keyboard open. Record what happens to focus,
+drafts, filters, selection and scroll position during a layout change.
 
 | Context | Layout | Navigation and actions | Scroll and input | Evidence |
 | --- | --- | --- | --- | --- |

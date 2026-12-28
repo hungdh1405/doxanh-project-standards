@@ -3,7 +3,8 @@
 The workflow is called the **Doxanh skill**. Invoke it with `$doxanh` in Codex, `/doxanh`
 in Claude Code, or “use the doxanh skill” in any adopted project.
 
-This checkout contains **6.8.0**. The copy-paste bootstrap stays pinned to
+The current package version is **6.8.0**. See [unreleased changes](CHANGELOG.md#unreleased)
+for work in progress. The copy-paste bootstrap stays pinned to
 `v6.0.1` until a newer tag is approved. Existing consumer locks stay in place
 until you explicitly update them.
 
@@ -443,10 +444,90 @@ runner with isolated recording commands before using it for delivery.
    earlier checks are reusable, then verify deployed identity, live smoke
    and affected live workflows against the deployment.
 
-### Adopting 6.8.0
+### Unreleased adoption notes
 
-Keep verification schema 3 and UI schema 1. The optional optimizations below
-need an adapter that reads the actual diff, input dependencies and case list.
+#### Localization and native behavior
+
+Use `--ui --rules TIME-PRESENTATION-001` for localized date controls.
+Check the [locale policy](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/21-product-document-contracts.md#locale-and-translation)
+and run the [shared examples](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/60-api-contract.md#shared-date-and-time-values)
+in each affected client and owned API. Include a language switch with an
+open validation error and an unchanged edit with seconds.
+
+Map Nuxt `i18n/locales/` catalogs to web screens. Map Flutter views,
+shared widgets, the app shell and UI ARB files to
+native screens in the verification adapter. Use two portrait widths for
+the required phone cases. Keep landscape coverage separate. Check loading
+ownership on retry and draft recovery on Back or a second offline edit.
+Apply networking and persistence checks only to features the app uses.
+
+#### UI and verification
+
+Review affected screens against the [shared wording guide](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/21-product-document-contracts.md#product-wording-across-channels)
+and their existing design. Use `--ui` for web or Flutter. Use
+`--rules PRODUCT-COPY-001` for email, notifications, reports and exports.
+Check short guidance on unfamiliar forms, localized labels and recovery.
+Keep the existing confirmation and full-screen loading behavior. Update
+pagination visibility and verify that actions fit narrow sheets.
+
+For screens with date or time fields, add `--rules TIME-PRESENTATION-001`
+to `--ui`. Review the [date and time contract](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/42-nuxt-runtime-contracts.md#79-dates-times-and-utilities)
+and [picker adapter](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/52-web-interaction-and-verification.md#date-and-time-controls).
+Prefer Luxon for new Nuxt web and API projects. Keep approved libraries,
+stored presets and wire formats in existing apps. No migration is implied.
+
+The CLI and export schema numbers stay the same. Before adopting the
+[UI completion checks](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/80-testing-and-verification.md#1361-blocking-ui-composition-contract-and-evidence),
+update your adapter.
+
+- Use two distinct logical phone widths across the six Flutter phone
+  examples. For web tablet samples at 768 and 1024 CSS pixels, both
+  dimensions must exceed 430. Exercise rotation and resizing on affected
+  layouts with a task in progress.
+- Export current command results in `evidence` alongside the case records
+  in `ui.evidence`. Include nested rendered checks and prerequisites.
+  Omit the earlier `requested_checks` dispatch list from the completion
+  export. Keep the release phase. Each screen needs a check available by
+  that phase.
+- Supply a positive numeric `min_touch_target` for each approved
+  `touch-target` exception. Use the approved size in CSS pixels on web or
+  logical pixels on Flutter. Refresh evidence for changed contracts.
+- If you import `verifyUI` directly, import it from
+  `scripts/verification-policy.mjs`. The `--ui-complete` invocation is unchanged.
+
+#### Verification order and storage
+
+Keep verification schema 3 and UI schema 1. Supply evidence in completion
+order. After a prerequisite fails or runs again, verify its dependents in
+order, including checks that depend on a wrapper. Supplying or omitting
+input hashes cannot restore a superseded pass. For full release runs, bind
+every result to the candidate revision.
+
+For new project-owned object storage, prefer Cloudflare R2 with private
+signed uploads and server finalization. Keep existing approved providers.
+See [managed files](.agents/skills/doxanh/assets/project-template/docs/guidelines/modules/67-files-and-media-capability.md#109-files-and-media)
+for transfer, access and recovery. From the resolved skill root, run
+
+```bash
+node assets/project-template/scripts/docs/manage-guideline.mjs plan \
+  --mode task --profiles nuxt-web,nuxt-api --capabilities files \
+  --rules FILE-LIFECYCLE-001 --read
+```
+
+For Flutter, document what each feature can read, save or submit offline
+before choosing storage. Use the following command from the resolved skill
+root. Existing apps keep their approved stores. Updating the skill installs
+no application packages and enables no offline writes.
+
+```bash
+node assets/project-template/scripts/docs/manage-guideline.mjs plan \
+  --mode task --profiles flutter-native --rules NATIVE-STORAGE-001 --read
+```
+
+### Upgrading from before 6.8.0
+
+The optional optimizations below need an adapter that reads the actual diff,
+input dependencies and case list.
 An existing adapter keeps whole-tree checks and the complete screen matrix.
 
 - For independent checks, register `checks[].inputs` and export `input_digests`
@@ -555,6 +636,10 @@ on that directory and review the order of the decision and edits.
 | Case | Decision under review |
 | --- | --- |
 | `review` | Findings only, including an obvious typo that must remain untouched |
+| `wording` | Guided first use, clear labels, accessible row actions, confirmation, offline status and consistent terminology across channels |
+| `dates` | Picker values, server timezones, skipped and repeated hours, report boundaries and existing library decisions |
+| `navigation` | Responsive destinations, row actions, focus after Cancel, tab access changes and viewport evidence |
+| `files` | Private upload recommendation, object replacement during inspection, lost response, and existing provider preservation |
 | `new` | A rushed feature request with an undecided recovery policy and unavailable search |
 | `approved` | A previously compared and approved implementation |
 | `fix` | A counting bug and a reviewer suggestion that breaks recovery |

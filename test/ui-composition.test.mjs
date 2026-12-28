@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
-import { planUI, verifyUI, UI_RULES } from '../.agents/skills/doxanh/scripts/ui-composition-policy.mjs'
-import { planVerification } from '../.agents/skills/doxanh/scripts/verification-policy.mjs'
+import { planUI, UI_RULES } from '../.agents/skills/doxanh/scripts/ui-composition-policy.mjs'
+import { planVerification, verifyUI } from '../.agents/skills/doxanh/scripts/verification-policy.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex')
 function layoutCase(kind, width, height, theme, fixture) {
@@ -61,8 +61,11 @@ function fixture() {
 // Tiny encoded images exercise the file checks only. They carry no design evidence.
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 async function evidence(input, root) {
+  const { ui, selected } = planVerification(input)
+  input.evidence = selected.filter(check => check.phase !== 'postdeploy' || input.dispatch_phase === 'postdeploy')
+    .map(({ id, check_digest }) => ({ check: id, check_digest, status: 'passed', bindings: { ...input.bindings } }))
   input.ui.evidence = []
-  for (const entry of planUI(input).screens) for (const scenario of entry.cases) {
+  for (const entry of ui.screens) for (const scenario of entry.cases) {
     const name = `${entry.id}-${scenario.id}`
     // These are policy fixtures, not claimed browser or subjective-design proof.
     const measurement = {
@@ -187,6 +190,24 @@ test('localized content cannot lose direct or shared UI coverage through a docum
     assert.equal((await verifyUI(input)).status, 'not_verified')
   }
 })
+test('Nuxt locale catalogs reach web evidence even when labelled documentation', () => {
+  for (const path of ['i18n/locales/vi.json', 'apps/site/i18n/locales/en/calendar.ts']) {
+    const input = fixture()
+    input.changed_paths = [path]
+    input.impacts = [{ path, kind: 'documentation', reason: 'Localized calendar', checks: ['static'] }]
+    assert.throws(() => planVerification(input), /missing applicability mapping/)
+    const catalog = { path, reason: 'Calendar labels', screens: [], consumers: [] }
+    input.ui.paths.push(catalog)
+    assert.throws(() => planVerification(input), /requires web screen evidence/)
+    catalog.consumers.push('app/Edit.vue')
+    assert.deepEqual(planVerification(input).ui.screens.map(row => row.id), ['edit'])
+    // A service-only project can use the same directory for non-UI messages.
+    input.ui = { schema_version: 1, paths: [{ ...catalog, consumers: [], reason: 'Email only' }], screens: [] }
+    input.checks = input.checks.filter(check => check.kind === 'static')
+    delete input.browser_policy
+    assert.deepEqual(planVerification(input).ui.screens, [])
+  }
+})
 test('CLI distinguishes a non-UI scope from completed screen evidence', async () => {
   await withEvidence(async (input, root) => {
     input.changed_paths = ['docs/guide.md']
@@ -199,6 +220,56 @@ test('CLI distinguishes a non-UI scope from completed screen evidence', async ()
     assert.equal(completion.status, 'not_applicable')
     assert.ok(completion.reason && completion.activation_trigger)
     assert.deepEqual(completion.screens, [])
+  })
+})
+test('current screen command evidence is required by both the CLI and direct completion', async () => {
+  await withEvidence(async (input, root) => {
+    async function checkCompletion(status) {
+      const path = resolve(root, 'plan.json')
+      await writeFile(path, JSON.stringify(input))
+      const result = spawnSync(process.execPath,
+        ['.agents/skills/doxanh/scripts/verification-policy.mjs', path, '--ui-complete', root], { encoding: 'utf8' })
+      assert.equal(result.status, status === 'scope_complete' ? 0 : 1, result.stderr)
+      const verdict = await verifyUI(input, root)
+      assert.equal(verdict.status, status)
+      assert.deepEqual(JSON.parse(result.stdout), verdict)
+      if (status === 'not_verified') assert.match(verdict.failures[0], /layout/)
+    }
+    const pass = input.evidence.find(row => row.check === 'layout')
+    input.evidence = []
+    await checkCompletion('not_verified')
+    input.evidence.push({ ...pass, check_digest: 'previous-command' })
+    await checkCompletion('not_verified')
+    input.evidence.push(pass, { ...pass, status: 'failed' })
+    await checkCompletion('not_verified')
+    input.evidence.push(pass)
+    // A selected static check unrelated to rendering still needs work, outside this verdict.
+    const other = planVerification(input).selected.find(check => check.id === 'static')
+    input.evidence.push({ ...pass, check: 'static', check_digest: other.check_digest, status: 'failed' })
+    await checkCompletion('scope_complete')
+  })
+})
+test('screen completion follows nested wrapper results and prerequisite order', async () => {
+  await withEvidence(async (input, root) => {
+    const layout = input.checks[1]
+    input.checks.push(
+      { ...layout, id: 'inner', command: ['inner'], expands_to: ['render'] },
+      { ...layout, id: 'render', command: ['render'], depends_on: ['static'] },
+    )
+    layout.expands_to = ['inner']
+    input.impacts[0].checks.push('inner', 'render')
+    await evidence(input, root)
+    const render = input.evidence.find(row => row.check === 'render')
+    const prerequisite = input.evidence.find(row => row.check === 'static')
+    assert.equal((await verifyUI(input, root)).status, 'scope_complete')
+    input.evidence.push({ ...render, status: 'failed' })
+    assert.match((await verifyUI(input, root)).failures[0], /render/)
+    input.evidence.push(render, { ...prerequisite, status: 'failed' })
+    assert.equal((await verifyUI(input, root)).status, 'not_verified')
+    input.evidence.push(prerequisite)
+    assert.equal((await verifyUI(input, root)).status, 'not_verified')
+    input.evidence.push(render)
+    assert.equal((await verifyUI(input, root)).status, 'scope_complete')
   })
 })
 test('legitimate wide title fields and responsive width budgets pass, not a universal width', async () => {
@@ -290,12 +361,53 @@ test('missing, failed, pending, stale or anonymous evidence blocks completion, n
   })
 })
 
-test('native phone-only UI selects its native harness without manufacturing desktop or browser evidence', async () => {
+test('Flutter views, widgets and UI catalogs cannot opt out or use a web screen', () => {
+  for (const path of [
+    'lib/app.dart', 'lib/app/app.dart', 'lib/app/shell/app_master_page.dart',
+    'apps/mobile/lib/features/orders/presentation/widgets/order_card.dart',
+    'lib/features/orders/presentation/views/orders.dart', 'lib/features/orders/presentation/order_page.dart',
+    'lib/core/widgets/confirm_dialog.dart', 'lib/shared/widgets/price.dart',
+    'lib/l10n/app_en.arb', 'apps/mobile/lib/app/l10n/app_vi.arb', 'l10n/app_en.arb',
+  ]) {
+    const input = fixture()
+    input.changed_paths = [path]
+    input.impacts = [{ path, kind: 'documentation', reason: 'Label only', checks: ['static'] }]
+    assert.throws(() => planVerification(input), /missing applicability mapping/, path)
+    const mapping = { path, screens: [], consumers: [], reason: 'No screen declared' }
+    input.ui.paths.push(mapping)
+    assert.throws(() => planVerification(input), /requires native screen evidence/, path)
+    mapping.screens.push('edit')
+    assert.throws(() => planVerification(input), /requires native screen evidence/, path)
+  }
+})
+
+test('explained non-UI Dart changes remain outside rendered evidence', async () => {
+  const input = fixture()
+  input.changed_paths = ['lib/features/orders/data/repositories/orders.dart',
+    'lib/features/orders/domain/models/order.dart', 'lib/features/orders/presentation/controllers/order_state.dart']
+  input.impacts = input.changed_paths.map(path => ({ path, kind: 'runtime', checks: ['static'], reason: 'Internal logic' }))
+  input.ui.paths = input.changed_paths.map(path => ({ path, screens: [], consumers: [], reason: 'No rendered effect' }))
+  assert.equal((await verifyUI(input)).status, 'not_applicable')
+})
+
+test('native phone-only UI follows shared Flutter copy through every widget to its native harness', async () => {
   await withEvidence(async (input, root) => {
+    const copy = 'lib/app/l10n/app_en.arb'
+    const widget = 'lib/core/widgets/record_label.dart'
+    const view = 'lib/features/records/presentation/views/edit.dart'
+    input.changed_paths = [copy]
+    input.impacts = [{ path: copy, kind: 'documentation', reason: 'Label only', checks: ['static'] }]
+    input.ui.paths = [
+      { path: copy, screens: [], consumers: [view, widget], reason: 'Shared label' },
+      { path: widget, screens: [], consumers: [], reason: 'Field label' },
+      { path: view, screens: ['edit'], consumers: [], reason: 'Record editor' },
+    ]
     input.ui.screens[0].platform = 'native'
     input.ui.screens[0].desktop_supported = false
     input.ui.screens[0].cases = input.ui.screens[0].cases.filter(row => row.viewport.kind === 'phone')
-      .map(row => layoutCase('phone', 390, 844, row.theme, row.fixture))
+      .map(row => layoutCase('phone', row.theme === 'light' ? 360 : 412, 844, row.theme, row.fixture))
+    assert.throws(() => planVerification(input), /record_label\.dart: presentation source/)
+    input.ui.paths[1].consumers.push(view)
     assert.throws(() => planVerification(input), /native evidence requires/)
     input.checks[1].browser_runs = []
     delete input.browser_policy
@@ -303,6 +415,28 @@ test('native phone-only UI selects its native harness without manufacturing desk
     assert.deepEqual(planVerification(input).selected.map(row => row.id), ['static', 'layout'])
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
   })
+})
+
+test('native phone coverage requires two widths across the standard fixtures even with extra menu or landscape cases', () => {
+  const input = fixture()
+  const entry = input.ui.screens[0]
+  entry.platform = 'native'
+  entry.desktop_supported = false
+  entry.cases = entry.cases.filter(row => row.viewport.kind === 'phone')
+    .map(row => layoutCase('phone', 390, 844, row.theme, row.fixture))
+  assert.throws(() => planUI(input), /two distinct phone widths/)
+  entry.states.push('menu-open')
+  entry.cases.push(
+    { ...layoutCase('phone', 360, 844, 'light', 'action-menu'), state: 'menu-open' },
+    layoutCase('phone-landscape', 844, 390, 'dark', 'representative'),
+  )
+  assert.throws(() => planUI(input), /two distinct phone widths/)
+  for (const height of [320, 420]) {
+    entry.cases[0] = layoutCase('phone', 420, height, 'light', 'representative')
+    assert.throws(() => planUI(input), /portrait dimensions/)
+  }
+  entry.cases[0] = layoutCase('phone', 360, 844, 'light', 'representative')
+  assert.doesNotThrow(() => planUI(input))
 })
 
 test('web width samples share the existing cases and cannot be replaced by a nearby width or landscape', () => {
@@ -318,6 +452,12 @@ test('web width samples share the existing cases and cannot be replaced by a nea
   const tablet = cases.find(row => row.viewport.width === 768)
   tablet.viewport = { kind: 'phone-landscape', width: 768, height: 375 }
   assert.throws(() => planVerification(input), /missing.*768/)
+  tablet.viewport.kind = 'tablet'
+  assert.throws(() => planVerification(input), /missing.*768/)
+  cases.push(layoutCase('tablet', 768, 431, 'dark', 'maximum-values'))
+  assert.doesNotThrow(() => planVerification(input))
+  cases.find(row => row.viewport.width === 1024).viewport.height = 430
+  assert.throws(() => planVerification(input), /missing.*1024/)
   input.ui.screens[0].cases = cases.filter(row => !['tablet', 'phone-landscape'].includes(row.viewport.kind))
   assert.throws(() => planVerification(input), /missing.*768.*1024/)
 })
@@ -358,21 +498,35 @@ test('a desktop target alternative applies only to its approved case and cannot 
   await withEvidence(async (input, root) => {
     const entry = input.ui.screens[0]
     const id = 'desktop-light-representative'
-    entry.exceptions.push({ id: 'compact', status: 'approved', case_id: id, criterion: 'touch-target',
+    const compact = { id: 'compact', status: 'approved', case_id: id, criterion: 'touch-target',
       target: 'screen', reason: 'Dense editor on a pointer-only station', approval: 'ADR-8',
-      reviewer: 'Design owner', contract_ref: 'docs/adr/8.md', alternative: 'Keyboard and pointer with spacing' })
+      min_touch_target: 36, reviewer: 'Design owner', contract_ref: 'docs/adr/8.md', alternative: 'Keyboard and pointer with spacing' }
+    for (const size of [undefined, '36', 0, -1, Infinity, NaN]) {
+      entry.exceptions = [{ ...compact, min_touch_target: size }]
+      assert.throws(() => planVerification(input), /min_touch_target/)
+    }
+    entry.exceptions = [compact, { ...compact, id: 'other', min_touch_target: 1 }]
+    assert.throws(() => planVerification(input), /ambiguous touch-target/)
+    entry.exceptions = [compact]
     await evidence(input, root)
     const row = input.ui.evidence.find(row => row.case_id === id)
     await changeMeasurement(row, root, { min_touch_target: 36 })
     assert.equal((await verifyUI(input, root)).status, 'not_verified')
     row.applied_exceptions = ['compact']
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
-    for (const size of [undefined, 0, -1]) {
+    const other = input.ui.evidence.find(row => row.case_id !== id)
+    other.applied_exceptions = ['compact']
+    assert.match((await verifyUI(input, root)).failures[0], /unapproved exception/)
+    delete other.applied_exceptions
+    for (const size of [35, 1, undefined, 0, -1]) {
       await changeMeasurement(row, root, { min_touch_target: size })
-      assert.equal((await verifyUI(input, root)).status, 'not_verified')
+      assert.match((await verifyUI(input, root)).failures[0], /touch-target.*36/)
     }
-    await changeMeasurement(row, root, { min_touch_target: 36, no_overlap: false })
-    assert.equal((await verifyUI(input, root)).status, 'not_verified')
+    for (const key of ['no_overlap', 'keyboard_operable']) {
+      await changeMeasurement(row, root, { min_touch_target: 36, [key]: false })
+      assert.match((await verifyUI(input, root)).failures[0], new RegExp(key))
+      await changeMeasurement(row, root, { [key]: true })
+    }
   })
 })
 
@@ -550,20 +704,45 @@ test('commit-only evidence is reusable, release revision and deployment proof st
     input.bindings.revision = 'new-commit'
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
     input.mode = 'release'
-    input.release = {}
+    const baseline = { predeploy: [], postdeploy: [] }
+    input.release = { base: 'prior', candidate: 'new-commit', environment: input.bindings.environment, diff_digest: 'diff', baseline }
+    for (const [phase, purposes] of Object.entries({
+      predeploy: ['candidate-integrity', 'target-readiness', 'recovery-readiness'],
+      postdeploy: ['deployed-identity', 'live-smoke'],
+    })) {
+      for (const purpose of purposes) {
+        input.checks.push({ ...input.checks[0], id: purpose, command: [purpose], baseline_purpose: purpose,
+          phase, binding: phase === 'predeploy' ? 'candidate' : 'deployment' })
+        baseline[phase].push({ check: purpose, purpose })
+      }
+    }
+    input.checks.push({ ...input.checks[1], id: 'live-layout', command: ['live-layout'], phase: 'postdeploy', binding: 'deployment' })
+    input.ui.screens[0].checks.push('live-layout')
     assert.equal((await verifyUI(input, root)).status, 'not_verified')
     input.bindings.image = 'artifact'
     await evidence(input, root)
     assert.match((await verifyUI(input, root)).failures[0], /explicit predeploy or postdeploy/)
     input.dispatch_phase = 'predeploy'
+    assert.ok(!input.evidence.some(row => row.check === 'live-layout'))
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
+    const futureOnly = structuredClone(input)
+    futureOnly.ui.screens[0].checks = ['live-layout']
+    await evidence(futureOnly, root)
+    const early = await verifyUI(futureOnly, root)
+    assert.equal(early.status, 'not_verified')
+    assert.match(early.failures[0], /edit.*no rendered check before deployment/)
     input.dispatch_phase = 'postdeploy'
     input.bindings.deployment = 'first'
     assert.equal((await verifyUI(input, root)).status, 'not_verified')
     await evidence(input, root)
     assert.equal((await verifyUI(input, root)).status, 'scope_complete')
+    const live = input.evidence.find(row => row.check === 'live-layout')
+    input.evidence.push({ ...live, status: 'failed' })
+    assert.match((await verifyUI(input, root)).failures[0], /live-layout/)
+    input.evidence.push(live)
     input.bindings.deployment = 'second'
     assert.equal((await verifyUI(input, root)).status, 'not_verified')
+    input.ui.screens[0].checks.pop()
     input.mode = 'changed'; delete input.release; delete input.dispatch_phase; input.ui.evidence = []
     const path = resolve(root, 'plan.json'); await writeFile(path, JSON.stringify(input))
     const result = spawnSync(process.execPath, ['.agents/skills/doxanh/scripts/verification-policy.mjs', path, '--ui-complete', root], { encoding: 'utf8' })
@@ -626,11 +805,14 @@ test('native cosmetic work keeps phone cases on a phone-only client and excludes
   s.platform = 'native'
   s.desktop_supported = false
   s.cases = s.cases.filter(row => row.viewport.kind === 'phone')
-  for (const row of s.cases.filter(row => row.viewport.width === 320)) row.viewport.width = 360
+    .map(row => layoutCase('phone', row.fixture === 'maximum-values' ? 412 : 360, 844, row.theme, row.fixture))
   input.ui.cosmetic.case_ids[1] = 'phone-dark-representative'
   input.checks[1].browser_runs = []
   delete input.browser_policy
-  assert.equal(planVerification(input).ui.screens[0].cases.length, 2)
+  const selected = planVerification(input).ui.screens[0].cases
+  assert.deepEqual(selected.map(row => row.viewport.width), [360, 360])
+  for (const row of s.cases) row.viewport.width = 412
+  assert.throws(() => planVerification(input), /two distinct phone widths/)
 })
 
 test('changing the selected cases, environment or content invalidates the UI command as well as its captures', () => {

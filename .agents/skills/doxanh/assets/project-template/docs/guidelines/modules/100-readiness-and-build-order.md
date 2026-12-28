@@ -36,20 +36,19 @@ reason, and ask about material unknowns instead of checking the box.
 - [ ] The cross-platform create/update/delete confirmation contract, shared web
   and Flutter dialog compositions, copy rules, bulk scope, cancel/focus
   behavior, and loading handoff are approved.
-- [ ] The shared web action footer has one action-only content boundary, one
-  safe-to-commit source/DOM/tab order, phone touch-safe stacking with the
-  primary visually above Cancel, compact tablet/desktop grouping with the
-  primary at the logical inline end, and executable drift checks.
-- [ ] Important screen files use the strict Section 8.9 contract; phone-first wireframes, visible shell/scroll ownership, copy, controls, data, states, permissions, responsive behavior, and evidence expectations are complete.
+- [ ] The shared web footer and its checks cover phone stacking, compact
+  rows and the narrow-container fallback in Section 8.11.2.
+- [ ] Important screens use Section 8.9 or its native adaptation. Phone-first
+  wireframes, shell and scroll ownership, copy, controls, data, states,
+  permissions, responsive behavior and evidence expectations are complete.
 - [ ] Audience/surface separation, entity-detail action ownership, long-
   collection discovery, stable item anatomy, overlay behavior, and every
   rendered action outcome are explicit.
 - [ ] When shareable or multi-audience entries exist, the entry registry defines
   canonical environment hosts/paths, discovery placement, locator/proof
   separation, revocation, and tests.
-- [ ] Every applicable data table/list has a reviewed column contract, mobile
-  behavior, and default shadcn-vue pagination contract; every applicable form
-  has a reviewed field/validation/result contract.
+- [ ] Each table or list has a reviewed column, mobile and pagination contract
+  where applicable. Forms cover fields, validation and results.
 - [ ] The project light/dark theme and shared design system are approved; green
   is used only as the fallback when no design exists.
 - [ ] `docs:data:check` passes; every persisted table has a complete field/FK/
@@ -58,16 +57,18 @@ reason, and ask about material unknowns instead of checking the box.
 - [ ] Architecture, API, field-level schema, PostgreSQL role/RLS, migration,
   cache, queue, full-context logging, durable `activity_logs` table,
   module/tag registry, activity access/retention, and security contracts exist.
+- [ ] For managed files, the project book identifies the storage owner and
+  approved lifecycle for each file kind under Sections 4.9 and 10.9.
 - [ ] Realtime events contain the current request-driven/live decision; approve authorization, reconnect/refetch, capacity and supported clients for the selected transport. Gateway, tickets and Redis fanout apply to owned WebSocket roles under Section 10.8.
 - [ ] Package manager, runtime, module set, Docker/Compose topology, Make command surface, networks, volumes, and reset boundaries are selected.
-- [ ] The approved-dependency registry is complete; `deps:check` and
-  `standards:check` pass with no deprecated, forbidden, duplicate-concern,
-  cross-profile, or unowned package.
-- [ ] `Dockerfile`, `compose.yaml`, `.dockerignore`, `.env.example`, `Makefile`, and `docs/local-development.md` exist and their clean-clone setup is verified.
-- [ ] If Flutter is in scope, its standards, platform contract,
-  `AppMasterPage`/`AppMasterLayout`, Riverpod loading leases, Dio interceptor,
-  root blocking overlay, adaptive layouts, target platforms, and release
-  pipeline are approved.
+- [ ] The dependency registry and local setup are approved. Check existing
+  scaffolds with `deps:check`, `standards:check` and a clean clone. Record
+  these checks as pending for new scaffolds and require them before
+  accepting step 6 or 10 of Section 16.
+- [ ] For Flutter, approve the native standards, platform contract, adaptive
+  `AppMasterPage`/`AppMasterLayout`, Riverpod lease ownership, root blocking
+  overlay, target platforms and release pipeline. Include the Dio interceptor
+  when using HTTP and the recovery rules for selected storage modes.
 - [ ] MVP phases and first vertical slice have approved exit criteria and evidence requirements.
 - [ ] Book audit has no broken local links, duplicate stable IDs, contradictory canonical rules, or unowned blocking questions.
 
@@ -82,6 +83,8 @@ reason, and ask about material unknowns instead of checking the box.
 - [ ] Actor, route, purpose, upstream state, and downstream effect are known.
 - [ ] The screen has a unique registry entry and canonical screen file; important transitions are linked from the flow map.
 - [ ] Primary action by state is known.
+- [ ] Labels, guidance for unfamiliar tasks and recovery messages follow
+  Section 4.7 in each affected language and channel.
 - [ ] Master layout, top-bar/sidebar behavior, page template, primary scroll
   owner, reset/restoration behavior, and required web or native adaptive
   compositions are defined.
@@ -91,10 +94,8 @@ reason, and ask about material unknowns instead of checking the box.
 - [ ] Every user-initiated create/update/delete command defines its confirmation
   trigger, exact action/target/effect copy, cancel behavior, one confirmed
   command, result feedback, and tests.
-- [ ] Every form or overlay with actions references the Section 8.11.2 shared
-  footer; no screen-local action order, text/action split, reverse utility, or
-  undersized phone control remains. The registered shared footer owns the only
-  phone-only visual reversal.
+- [ ] Web forms and overlays with actions use the shared Section 8.11.2 footer.
+  Only that footer owns the phone visual reversal.
 - [ ] The platform component mapping is defined: shadcn-vue for web or default Material/platform widgets for Flutter.
 - [ ] DATA tables/fields, TX write boundary, QRY read path, validation,
   permissions, activity `module_key`/`tag_type`, audit, and error rules are
@@ -103,8 +104,9 @@ reason, and ask about material unknowns instead of checking the box.
   scoped predicate, handled stale result, winning-only effects, UI
   refresh/reapply, and independent-client proof.
 - [ ] Content/control and data-dependency rows are complete; conditional table/list and form contracts are complete or explicitly `N/A` with reason.
-- [ ] A growing result list uses the canonical shadcn-vue pagination, route
-  query, page-size, result-count, loading, failure, and selection-scope rules.
+- [ ] Paged lists define counts, navigation visibility, focus, loading,
+  failure and selection scope. Web lists follow Section 8.8.2 for the
+  pagination component, page size and safe route state.
 - [ ] Loading, empty, failure, conflict, success, and destructive states are defined where relevant.
 - [ ] Every visible control has a real authorized handler/destination, result
   feedback, and test; no placeholder or close-without-action control remains.
@@ -132,18 +134,26 @@ reason, and ask about material unknowns instead of checking the box.
   tag schema, tenant isolation, immutability, projection, and retry behavior are
   verified.
 - [ ] Cache and queue behavior are safe under loss, retry, and duplicate delivery.
-- [ ] When realtime is active, authorization, cross-replica delivery, stale/missed-event recovery, backpressure, and client lifecycle behavior are verified.
+- [ ] Affected managed file workflows have `FILE-LIFECYCLE-001` evidence
+  identifying the storage service tested and any unverified provider behavior.
+- [ ] For the active live transport, verify authorization, recovery from stale
+  or missed events, backpressure and client lifecycle. Verify cross-replica
+  delivery for the owned WebSocket gateway under Section 10.8.
 - [ ] Logs, audit events, metrics, and error behavior exist.
 - [ ] Global loading leases release correctly for success, handled non-zero
   business results, errors, cancellation, timeout, retries, and concurrent work;
   accessibility and the 500 ms hold are verified on active client platforms.
-- [ ] Every shipped create/update/delete path proves that invalid or cancelled
-  confirmation makes no request and explicit confirmation executes exactly one
-  authorized mutation with the documented loading and result behavior.
-- [ ] Component and Playwright evidence proves the shared web footer's action-
-  only boundary, safe-to-commit source/DOM/tab order, primary-above-Cancel
-  phone geometry, primary-at-inline-end desktop geometry, phone target size/
-  separation, pending stability, and long localized labels.
+- [ ] Invalid input or cancellation before confirmation sends no mutation and
+  queues no command. Explicit confirmation starts one authorized business
+  command under Section 13.1, including for uploads and approved offline writes.
+- [ ] Component and Playwright evidence covers the shared web footer's
+  action-only boundary, source and focus order, phone stacking, wide rows,
+  narrow sheets, touch targets, pending stability and long localized labels.
+- [ ] Inspect affected wording in its final form across screens,
+  notifications, emails, reports and exports. Match the outcome and next
+  action to the actual result and the recipient's permissions.
+- [ ] Paged lists with no available direction show a count or empty message
+  without navigation. Keyboard focus stays visible across page changes.
 - [ ] UI passes Section 8.16 for web and Section 9.9 for Flutter, as applicable.
 - [ ] The screen registry, screen/flow contracts, implementation status, and current evidence agree with the shipped routes and behavior.
 - [ ] Every important visible action and overlay close path was exercised as the
@@ -244,25 +254,28 @@ Neither value is a passing test result.
    per-screen contracts, and mobile-first wireframes
 4. approved shared design direction and theme, light/dark behavior, and platform
    component mappings
-5. architecture, API, field-level database and PostgreSQL-role contracts,
-   security, durable activity table/tag/access contracts, realtime
-   event/protocol, job, observability, and native-platform contracts
+5. architecture, API, security and observability, plus the contracts for
+   each active store, activity log, transport, job and native platform
 6. selected Nuxt profiles: owned API composition and/or web scaffold, approved
    slot-based application layout and scroll ownership, Pinia blocking-activity controller and root
    overlay, strict Awilix process composition roots and execution scopes,
    tracked request adapters, shared mutation-confirmation
    `AlertDialog`, package manager, Dockerfile/Compose environment, Makefile
    help/setup lifecycle, approved-dependency registry, environment validation,
-   `deps:check`, `standards:check`, lint, types, and CI
-7. PostgreSQL, Drizzle schema/migrations, strict aggregate revision/concurrency
+   `deps:check`, `standards:check`, lint, types, and CI.
+   Verify all required files and clean-clone setup under Section 14.1 before
+   accepting the scaffold.
+7. for an owned API, PostgreSQL, Drizzle schema/migrations, aggregate revision/concurrency
    paths, durable activity writer and `activity_logs` table, active Redis-role
    separation, and logging context
 8. authentication, sessions, and server authorization
 9. first end-to-end slice for each owned web/API surface, when active
-10. when Flutter is selected, its independent or companion scaffold with `AppMasterPage`/`AppMasterLayout`,
-   Riverpod blocking-activity controller, Dio interceptor, root overlay, shared
-   adaptive mutation-confirmation dialog, and the same product slice through
-   the documented API; native-only projects start here without a Nuxt scaffold
+10. when Flutter is selected, scaffold `AppMasterPage`/`AppMasterLayout`, the
+    Riverpod blocking-activity controller and root overlay. Use the shared
+    adaptive confirmation dialog for mutations. Build the first slice against
+    its actual data source. Add the Dio interceptor only for HTTP. Native-only
+    projects skip the Nuxt steps. Verify setup from a clean clone and run the
+    dependency and standards checks before accepting the scaffold.
 11. BullMQ side effects and schedulers only when a slice needs them
 12. live transport only for an approved workflow, with topology from Section 10.8
 13. integration, end-to-end, accessibility, security, and performance hardening

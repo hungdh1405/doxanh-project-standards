@@ -35,9 +35,9 @@ as `N/A` with their activation trigger.
 - If operators need a private note about ownership, purpose, or switching
   history, model it separately from customer-visible payment instructions.
   Encrypt it with distinct associated data and include it only in an explicitly
-  authorized configuration read/edit projection. Apply the security-sensitive
-  notification contract in Section 8.11 whenever an effective receiving
-  destination can change.
+  authorized configuration read/edit projection.
+- Apply the security-sensitive notification contract in Section 11.4 whenever
+  an effective receiving destination can change.
 - Enforce one explicitly defined active/default destination policy with
   database uniqueness plus transactional service rules. Country/provider
   changes cannot silently reinterpret an existing destination. Settlement

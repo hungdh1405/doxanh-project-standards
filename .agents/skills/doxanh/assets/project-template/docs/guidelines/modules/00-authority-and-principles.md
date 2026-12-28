@@ -6,7 +6,7 @@
 > Owner: Project owner\
 > Reviewers: Product, design, engineering, security, QA, and operations leads\
 > Profiles: Shared, Nuxt web, Nuxt API, Flutter native\
-> Last reviewed: 2026-12-17\
+> Last reviewed: 2026-12-28\
 > Canonical for: Generating, reviewing, implementing, verifying, and operating a project book for the selected web, API, and native surfaces\
 > Depends on: None\
 > Produces: `docs/book-manifest.yaml`, `docs/book-manifest.schema.json`, the project-specific chapter family, and the documentation command contract in Section 4\
@@ -31,7 +31,7 @@ always active:
 
 A full-stack web project selects `nuxt-web,nuxt-api`. A Flutter-only or web-only
 client documents its actual API dependency and ownership without scaffolding a
-backend, database, worker, or another client. Shared server/data requirements
+backend, server database, worker, or another client. Shared server/data requirements
 govern an owned implementation or its documented integration contract; they do
 not transfer ownership of an external system to this repository. A capability
 is active only for its approved meaning and responsibility. Ask when profiles,
@@ -98,9 +98,10 @@ This file defines reusable governance and engineering rules. It must not become
 the product specification for the project that happened to reveal a useful
 lesson.
 
-- Keep project names, branded roles, routes, hostnames, countries, currencies,
-  prices, provider choices, domain states, and operational labels in the
-  generated project book.
+- The shared stack can recommend technologies for an active capability.
+  Keep the actual provider, account, environment and deployment decisions
+  in the project book alongside project names, branded roles, routes,
+  hostnames, countries, currencies, prices, domain states and operational labels.
 - Express reusable lessons here as capability- or risk-based contracts. A
   payment rule applies only when payments exist; a device-session rule applies
   only when the product limits devices; a public-entry rule applies only when a
@@ -134,8 +135,8 @@ Apply this standard in this order:
    data, integrations, and operational ownership
 4. approve product truth, screen/flow contracts, and system contracts through
    the Section 4 gates
-5. implement one complete vertical slice through UI, server, persistence,
-   authorization, activity, tests, and evidence
+5. implement one vertical slice through its actual boundaries and verify the
+   outcome, including authorization, persistence and activity where applicable
 6. expand only through approved slices and keep the book synchronized
 
 File existence is not completion. No broad UI generation begins before product
@@ -152,8 +153,8 @@ activity proof exist.
 - Keep one canonical owner for every important decision.
 - Do not let a component, route, database table, or AI-generated screen invent
   business behavior.
-- Build thin vertical slices that prove visible UI, server behavior, persistence,
-  permissions, and tests together.
+- Start with the smallest working slice. Add a layer, package or service
+  only for a concrete responsibility that the existing design cannot cover.
 
 ### 2.2 Mobile-first always
 

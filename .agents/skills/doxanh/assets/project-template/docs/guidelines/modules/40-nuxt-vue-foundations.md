@@ -78,6 +78,8 @@
   hydration requests.
 - Keep server-only credentials in runtime config private keys.
 - Expose only intentionally public values through `runtimeConfig.public`.
+- Request transfer grants from the API on demand under Section 10.9.
+  Keep grants out of serialized SSR state, route queries and shared caches.
 
 ### 7.4 Axios boundary
 
@@ -167,7 +169,7 @@ When Pinia is used:
   boundary unless the data is strictly required to decide the redirect.
 - Prevent self-redirect and mutual-redirect loops with an explicit destination
   comparison and tests.
-- Preserve useful filter, pagination, and back-navigation state in URLs.
+- Preserve URL-safe filter and pagination state under Section 8.8.2.
 - Give every important screen a stable, deep-linkable route.
 - Move focus to the main content heading after meaningful route changes.
 
@@ -196,10 +198,11 @@ When Pinia is used:
   Store only purpose-separated hashes; never put raw proofs in logs, activity,
   outbox/realtime payloads, analytics, idempotency records, or database JSON.
   Return a raw proof only at its intentional issuance boundary.
-- When a browser QR carries a proof, prefer a strictly validated URL fragment
-  and remove it with `history.replaceState` before any HTTP request. Existing
-  authenticated sessions must have their own explicit lifetime and revocation
-  contract rather than silently inheriting later QR rotation.
+- When a browser QR carries a proof, prefer a URL fragment. The initial HTTP
+  request omits the fragment. On entry, capture it in memory and remove it
+  with `history.replaceState` before analytics, sharing or redemption, even
+  for invalid input. Validate it strictly before use. Existing sessions keep
+  their own lifetime and revocation rules when a QR rotates.
 - If a web workflow depends on QR entry, provide both camera scanning and local
   image selection. The image path is the required desktop/no-camera/permission
   fallback; an instruction to scan an external code is not an implemented

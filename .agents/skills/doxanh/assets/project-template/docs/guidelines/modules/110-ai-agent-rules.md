@@ -147,15 +147,24 @@ rules when using outside guidance. Keep performance comparisons under
 
 #### Reviewing product wording, UI and diagnostics
 
-For a combined review, follow one task from the person's first decision to
-the confirmed outcome and recovery. Repeat for each distinct affected flow.
-Use the inventories in Sections 4.7 and 12 to account for other channels,
-roles, states and locales. Identify unobserved paths and explain exclusions.
+Follow each affected task from the first decision through confirmation,
+outcome and recovery. Use [Section 4.7](21-product-document-contracts.md#product-wording-across-channels)
+for product wording and Section 12 for diagnostics. Check the affected roles,
+states, languages and channels. Identify unobserved paths and explain exclusions.
 
-- Inspect the actual visual order, keyboard path, accessible text and
-  messages together. Decide whether a redundant instruction points to an
-  unclear control or missing feedback. When wording alone cannot resolve
-  the confusion, identify the interaction change and the check it needs.
+Use five questions when inspecting the real workflow.
+
+1. Can the reader tell what this screen or message is for?
+2. Can they find the primary action and understand its label?
+3. Before acting, can they tell what will change and who is affected?
+4. Does the reported outcome match the latest verified state?
+5. Can they recover from a mistake or interruption without losing safe input?
+
+- Compare visible labels, spoken names, keyboard order and feedback together.
+  Keep a short explanation for an unfamiliar decision. If a reader needs
+  instructions to find an ordinary action, check its label and placement.
+  When wording alone cannot resolve the confusion, identify the interaction
+  change and the check it needs.
 - For each finding, give the surface or event, source location, triggering
   state, observed wording with private details removed and likely impact.
   Recommend removal or give the exact replacement in the affected language.

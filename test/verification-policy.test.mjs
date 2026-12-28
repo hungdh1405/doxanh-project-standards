@@ -173,6 +173,61 @@ test('failed, pending, skipped and retry-only evidence are never reusable', () =
   assert.equal(planVerification(input).selected[0].action, 'run')
 })
 
+test('a failed or superseded prerequisite invalidates downstream proof until rerun in order', () => {
+  const input = fixture(true)
+  input.checks[2].depends_on = ['unit']
+  input.checks[3].depends_on = ['api']
+  input.impacts[1].checks.push('chrome')
+  const missing = () => planVerification(input).selected.filter(row => row.action === 'run').map(row => row.id)
+  const proof = evidenceFor(planVerification(input), input.bindings)
+  const [, unit, api, chrome] = proof
+  input.evidence = [...proof]
+  assert.deepEqual(missing(), [])
+  input.evidence.push({ ...unit, status: 'failed' })
+  assert.deepEqual(missing(), ['unit', 'api', 'chrome'])
+  input.evidence.push(unit)
+  assert.deepEqual(missing(), ['api', 'chrome'])
+  input.evidence.push(api, chrome)
+  assert.deepEqual(missing(), [])
+  input.checks[1].command.push('--changed')
+  assert.deepEqual(missing(), ['unit', 'api', 'chrome'])
+})
+
+test('a wrapper prerequisite includes its children in proof freshness and dispatch order', () => {
+  const input = fixture(true)
+  input.checks.push(check('build', 'runtime', { expands_to: ['unit'] }))
+  input.checks[2].depends_on = ['build']
+  input.impacts[1].checks = ['api', 'unit']
+  input.evidence = evidenceFor(planVerification(input), input.bindings)
+  const unit = input.evidence.find(row => row.check === 'unit')
+  const api = input.evidence.find(row => row.check === 'api')
+  const missing = () => planVerification(input).selected.filter(row => row.action === 'run').map(row => row.id)
+  assert.deepEqual(missing(), [])
+  input.evidence.push({ ...unit, status: 'failed' })
+  assert.deepEqual(missing(), ['unit', 'api'])
+  input.requested_checks = ['api', 'unit']
+  assert.throws(missing, /unit must run before api/)
+  input.requested_checks = ['unit', 'api']
+  assert.deepEqual(missing(), ['unit', 'api'])
+  delete input.requested_checks
+  input.evidence.push(unit)
+  assert.deepEqual(missing(), ['api'])
+  input.evidence.push(api)
+  assert.deepEqual(missing(), [])
+  input.checks[1].depends_on = ['api']
+  assert.throws(missing, /dependency cycle/)
+})
+
+test('full release checks cannot reuse another candidate revision even with identical files', () => {
+  const input = releaseFixture()
+  input.mode = 'full'
+  input.full_regression = { trigger: 'explicit-request', reason: 'Validate this candidate' }
+  input.evidence = evidenceFor(planVerification(input), input.bindings)
+  assert.ok(planVerification(input).selected.every(row => row.action === 'reuse'))
+  input.bindings.revision = input.release.candidate = 'candidate-b'
+  assert.ok(planVerification(input).selected.every(row => row.action === 'run'))
+})
+
 test('release adds baseline plus affected slice and requires target-specific live proof', () => {
   const input = releaseFixture()
   const plan = planVerification(input)
@@ -317,6 +372,123 @@ test('mixed-project native tasks select native rule owners and reject unapproved
   assert.notEqual(run('--profiles', 'nuxt-api', '--rules', 'UI-COPY-001').status, 0)
 })
 
+test('native storage reads device recovery in standalone and mixed projects without server setup', () => {
+  const planner = resolve(skill, 'assets/project-template/scripts/docs/manage-guideline.mjs')
+  const run = (...args) => spawnSync(process.execPath,
+    [planner, 'plan', '--mode', 'task', '--read', ...args], { encoding: 'utf8' })
+  for (const profiles of ['flutter-native', 'nuxt-api,nuxt-web,flutter-native']) {
+    const native = ['--profiles', profiles, '--task-profiles', 'flutter-native']
+    for (const rules of ['DATA-DOC-001,DATA-CONCURRENCY-001', 'NATIVE-STORAGE-001']) {
+      const result = run(...native, '--rules', rules)
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /### 9\.7 /)
+      assert.match(result.stdout, /For native databases, verify/)
+      assert.match(result.stdout, /mobile-platform-contract\.md` owns/)
+      assert.doesNotMatch(result.stdout, /^# GDL-0(5[012]|6[145]) |Run integration tests against real PostgreSQL|#### Playwright automation setup/m)
+      if (rules === 'NATIVE-STORAGE-001') assert.doesNotMatch(result.stdout, /### 9\.5 |### 9\.9 /)
+    }
+    const screen = run(...native, '--rules', 'NATIVE-STORAGE-001', '--ui')
+    assert.equal(screen.status, 0, screen.stderr)
+    assert.match(screen.stdout, /### 9\.5 Adaptive mobile-first layout/)
+    assert.match(screen.stdout, /### 9\.9 Flutter UI\/UX release checklist/)
+    for (const rule of ['API-CONTRACT-001', 'AUTH-SESSION-001']) {
+      assert.match(run(...native, '--rules', rule).stdout, /### 9\.7 /)
+    }
+  }
+  for (const profile of ['nuxt-web', 'nuxt-api']) {
+    assert.notEqual(run('--profiles', profile, '--rules', 'NATIVE-STORAGE-001').status, 0)
+  }
+  assert.notEqual(run('--profiles', 'nuxt-web,flutter-native', '--task-profiles', 'nuxt-web',
+    '--rules', 'NATIVE-STORAGE-001').status, 0)
+})
+
+function readProfile(profile, ...args) {
+  const planner = resolve(skill, 'assets/project-template/scripts/docs/manage-guideline.mjs')
+  const result = spawnSync(process.execPath, [planner, 'plan', '--mode', 'task',
+    '--profiles', 'nuxt-web,nuxt-api,flutter-native', '--task-profiles', profile, '--read', ...args],
+  { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout
+}
+
+test('file plans route storage, signed URL redaction and command counts to each affected profile', () => {
+  const files = ['--capabilities', 'files', '--rules', 'FILE-LIFECYCLE-001']
+  for (const profile of ['nuxt-web', 'nuxt-api', 'flutter-native', 'nuxt-api,flutter-native']) {
+    const body = readProfile(profile, ...files)
+    for (const owner of ['### 10.9 Files and media', 'Cloudflare R2', 'If-None-Match: *',
+      '### 12.6 Logging rules', 'signed URLs, payment data', '#### Counting business commands']) {
+      assert.ok(body.includes(owner), profile + ' needs ' + owner)
+    }
+    assert.equal(body.includes('### 7.4 Axios boundary'), profile === 'nuxt-web')
+    assert.equal(body.includes('#### 7.10.2 Request integration'), profile === 'nuxt-web')
+    assert.equal(body.includes('### 9.7 Networking'), profile.includes('flutter-native'))
+    assert.equal(body.includes('#### Server databases and queues'), profile.includes('nuxt-api'))
+    assert.ok(!body.includes('### 12.4 Example request events'))
+  }
+  const full = readProfile('nuxt-web', ...files, '--modules', 'GDL-071')
+  assert.ok(full.includes('### 12.4 Example request events'))
+  const direct = readProfile('nuxt-api', '--capabilities', 'files', '--modules', 'GDL-067')
+  for (const id of ['GDL-060', 'GDL-067', 'GDL-070', 'GDL-071']) assert.ok(direct.includes('# ' + id + ' '))
+  const combined = readProfile('nuxt-api', '--capabilities', 'files', '--rules', 'FILE-LIFECYCLE-001,LOG-DIAGNOSTICS-001')
+  assert.ok(combined.includes('### 12.4 Example request events'))
+  for (const rule of ['NATIVE-STORAGE-001', 'AUTH-SESSION-001']) {
+    assert.ok(!readProfile('flutter-native', '--rules', rule).includes('### 10.9 Files and media'))
+  }
+})
+
+test('web requests retain SSR isolation and request cleanup without activating other features', () => {
+  for (const rule of ['AUTH-SESSION-001', 'API-CONTRACT-001']) {
+    const body = readProfile('nuxt-web', '--rules', rule)
+    assert.ok(body.includes('### 7.3 Nuxt data fetching') && body.includes('### 7.8 SSR and hydration'))
+    assert.ok(body.includes('#### 7.10.2 Request integration'))
+    assert.doesNotMatch(body, /### 7\.8\.1 |### 7\.9 |### 9\.7 |### 10\.9 /)
+  }
+  const time = readProfile('nuxt-web', '--rules', 'API-CONTRACT-001,TIME-PRESENTATION-001')
+  assert.ok(time.includes('### 7.9 ') && time.includes('#### 7.10.2 Request integration'))
+})
+
+test('date tasks keep the server contract while selecting only the active client guidance', () => {
+  const time = ['--rules', 'TIME-PRESENTATION-001']
+  const api = readProfile('nuxt-api', ...time)
+  const web = readProfile('nuxt-web', '--ui', ...time)
+  const shared = web.slice(web.indexOf('### 7.9 '), web.indexOf('#### Nuxt web presentation'))
+  assert.ok(shared.includes('getPossibleOffsets()') && shared.includes('Luxon'))
+  assert.ok(api.includes(shared) && api.includes('### 7.11 '))
+  assert.doesNotMatch(api, /#### Nuxt web presentation|### 7\.10 |^# GDL-05[0-3] /m)
+  assert.ok(web.includes('@internationalized/date'))
+  const native = readProfile('flutter-native', ...time)
+  assert.ok(native.includes('#### 9.6.2 '))
+  assert.doesNotMatch(native, /^# GDL-042 /m)
+  const combined = readProfile('nuxt-web,nuxt-api,flutter-native', '--ui', ...time)
+  assert.equal(combined.split(shared).length, 2)
+  assert.ok(combined.includes('#### Nuxt web presentation') && combined.includes('#### 9.6.2 '))
+  const wire = api.slice(api.indexOf('#### Shared date and time values'), api.indexOf('#### 10.1.1 '))
+  assert.ok(wire.includes('2026-12-28 14:30:00') && wire.includes('2026-12-28T07:30:00Z'))
+  const locale = api.slice(api.indexOf('##### Locale and translation'), api.indexOf('# GDL-042'))
+  assert.ok(locale.trim().length > 0)
+  for (const task of [api, web, native, combined, readProfile('nuxt-web', ...time)]) {
+    assert.equal(task.split(wire).length, 2)
+    assert.equal(task.split(locale.trim()).length, 2)
+  }
+  assert.doesNotMatch(native, /#### 10\.1\.1 |#### Nuxt web presentation/)
+  assert.ok(readProfile('flutter-native', '--rules', 'TIME-PRESENTATION-001,API-CONTRACT-001')
+    .includes('#### 10.1.3 Response envelope'))
+  const explicit = readProfile('nuxt-api', ...time, '--modules', 'GDL-042')
+  assert.ok(explicit.includes('### 7.10 '))
+})
+
+test('each audience plan contains shared projection and mutation checks without borrowing another client', () => {
+  for (const profile of ['flutter-native', 'nuxt-web']) {
+    const body = readProfile(profile, '--rules', 'UI-AUDIENCE-001')
+    assert.equal(body.split('Shared presentation components must remain permission-neutral.').length, 2)
+    assert.ok(body.includes('#### 11.2.1 Audience projection and identity redaction'))
+    assert.ok(body.includes('#### Counting business commands'))
+    assert.equal(body.includes('#### Browser workflow rules'), profile === 'nuxt-web')
+    assert.equal(body.includes('### 8.8.3 '), profile === 'nuxt-web')
+    assert.equal(body.includes('### 9.9 '), profile === 'flutter-native')
+  }
+})
+
 test('product wording and diagnostic work select their own sources independently of rendered UI', () => {
   const planner = resolve(skill, 'assets/project-template/scripts/docs/manage-guideline.mjs')
   const plan = (...args) => {
@@ -334,6 +506,36 @@ test('product wording and diagnostic work select their own sources independently
   assert.ok(!native.includes('GDL-052'))
   const web = plan('--profiles', 'nuxt-web', '--ui')
   assert.ok(web.includes('GDL-021') && web.includes('GDL-052') && !web.includes('GDL-071'))
+})
+
+test('web, Flutter and service messages share one wording guide with platform-specific interactions', async () => {
+  const product = await readFile(resolve(skill, 'assets/project-template/docs/guidelines/modules/21-product-document-contracts.md'), 'utf8')
+  const guide = product.slice(product.indexOf('##### Product wording across channels'), product.indexOf('##### Domain, module, phase'))
+  assert.match(guide, /unfamiliar screens and forms/)
+  assert.match(guide, /visible label in the accessible name/)
+  assert.match(guide, /Waiting to sync/)
+  assert.match(guide, /Check status/)
+  const api = readProfile('nuxt-api', '--rules', 'PRODUCT-COPY-001')
+  assert.ok(api.includes(guide))
+  assert.doesNotMatch(api, /^# GDL-05[0-3] /m)
+  const architecture = await readFile(resolve(skill, 'assets/project-template/docs/guidelines/modules/30-discovery-and-architecture.md'), 'utf8')
+  const componentMap = architecture.slice(architecture.indexOf('### 6.3 '), architecture.indexOf('### 6.4 '))
+  assert.ok(componentMap.length && !api.includes(componentMap))
+  for (const platform of ['nuxt-web', 'flutter-native', 'nuxt-web,flutter-native']) {
+    const body = readProfile(platform, '--ui')
+    assert.equal(body.split(componentMap).length, 2, platform)
+    assert.equal(body.split('Use this type/component legend').length, 2, platform)
+    assert.doesNotMatch(body, /### 6\.4 |### 6\.5 /)
+    assert.equal(body.split(guide).length, 2, platform)
+    const text = body.replace(/\s+/gu, ' ')
+    assert.match(text, /Every user-initiated durable create, update, or delete command must open a confirmation dialog/)
+    assert.match(text, /500 ms minimum-exit hold/)
+    assert.match(text, /User-initiated API requests participate by default/)
+    assert.match(text, /Hide pagination when neither/)
+    assert.match(text, /focus the first invalid field/)
+    assert.equal(text.includes('searchable picker for ten or more'), platform.includes('flutter-native'))
+    assert.equal(text.includes('stack actions in DOM order'), platform.includes('nuxt-web'))
+  }
 })
 
 test('every baseline rule has a reachable owner and a complete review covers every registered module', async () => {
@@ -495,6 +697,14 @@ test('bounded reading prints canonical sections, keeping proof and explicitly se
     assert.ok(readTask(...args).includes(verification))
   }
   assert.ok(readTask('--rules', 'VERIFY-SCOPE-001').includes(adapter))
+  const payments = readTask('--profiles', 'nuxt-api', '--capabilities', 'payments', '--modules', 'GDL-062')
+  assert.match(payments, /### 11\.4 Security-sensitive notifications/)
+  assert.doesNotMatch(payments, /^# GDL-052 /m)
+  const perf = ['--profiles', 'nuxt-api', '--rules', 'PERF-EVIDENCE-001']
+  const performance = readTask(...perf)
+  assert.match(performance, /### 14\.6 Performance/)
+  assert.doesNotMatch(performance, /### 14\.1 Local environment/)
+  assert.match(readTask(...perf, '--modules', 'GDL-090'), /### 14\.1 Local environment/)
   for (const rule of ['API-CONTRACT-001', 'AI-GROUNDING-001', 'LOG-DIAGNOSTICS-001']) {
     const body = readTask('--rules', rule)
     assert.ok(body.includes(scope) && body.includes(claims))
@@ -576,6 +786,40 @@ test('per-check inputs spare unaffected work and include shared dependencies, to
   input.bindings.context = 'toolchain-a'
   input.evidence.push({ ...input.evidence[1], status: 'failed' })
   assert.deepEqual(run(), ['book', 'unit'])
+})
+
+for (const start of ['whole tree', 'per-input']) {
+  test(`switching back to ${start} proof cannot hide a later failed prerequisite`, () => {
+    const input = scopedFixture()
+    input.checks[2].depends_on = ['unit']
+    const hashes = input.input_digests
+    if (start === 'whole tree') delete input.input_digests
+    const missing = () => planVerification(input).selected.filter(row => row.action === 'run').map(row => row.id)
+    const proof = evidenceFor(planVerification(input), input.bindings)
+    const [, unit, api] = proof
+    input.evidence = [...proof]
+    const alternate = { ...input, input_digests: input.input_digests ? undefined : hashes }
+    const failure = { ...evidenceFor(planVerification(alternate), input.bindings)[1], status: 'failed' }
+    assert.notEqual(failure.check_digest, unit.check_digest)
+    input.evidence.push({ ...failure, bindings: { ...input.bindings, context: 'other-runtime' } },
+      { ...failure, bindings: { ...input.bindings, content: 'other-tree' } })
+    assert.deepEqual(missing(), [])
+    input.evidence.push(failure)
+    assert.deepEqual(missing(), ['unit', 'api'])
+    input.evidence.push(unit)
+    assert.deepEqual(missing(), ['api'])
+    input.evidence.push(api)
+    assert.deepEqual(missing(), [])
+  })
+}
+
+test('an unrelated edit cannot restore per-input proof invalidated on its original tree', () => {
+  const input = scopedFixture()
+  input.evidence = evidenceFor(planVerification(input), input.bindings)
+  const whole = planVerification({ ...input, input_digests: undefined })
+  input.evidence.push({ ...evidenceFor(whole, input.bindings)[1], status: 'skipped' })
+  input.bindings.content = 'after-docs-edit'
+  assert.deepEqual(planVerification(input).selected.filter(row => row.action === 'run').map(row => row.id), ['book', 'unit'])
 })
 
 test('direct mappings must agree with the independent input list even if the path reason looks legitimate', () => {
